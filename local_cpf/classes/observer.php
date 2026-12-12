@@ -60,6 +60,9 @@ class observer {
      * @param int $userid
      */
     private static function process(int $userid): void {
+        if (!sync::is_enabled()) {
+            return;
+        }
         try {
             sync::process_user($userid);
         } catch (\Throwable $e) {

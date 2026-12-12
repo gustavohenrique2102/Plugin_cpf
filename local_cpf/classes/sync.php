@@ -17,11 +17,17 @@
 namespace local_cpf;
 
 /**
- * Liga o CPF do campo de perfil (tipo brcpf) ao campo nativo idnumber.
+ * Faz o idnumber ser um espelho do campo de perfil CPF (tipo brcpf).
  *
- * - CPF válido: o idnumber recebe só os números. O campo de perfil não é alterado.
- * - CPF inválido ou já usado por outro usuário: o campo de perfil é apagado
- *   (o Moodle pede o preenchimento no próximo acesso) e o idnumber não é alterado.
+ * Toda a conferência é feita no campo CPF; o idnumber nunca é consultado
+ * para decidir nada, ele só recebe o resultado:
+ *
+ * - CPF válido e sem dono mais antigo: o idnumber recebe só os números.
+ * - CPF vazio: o idnumber é apagado.
+ * - CPF inválido: o campo CPF e o idnumber são apagados (o Moodle pede o
+ *   preenchimento no próximo acesso).
+ * - CPF igual ao de uma conta mais antiga (dados de antes do brcpf): o campo
+ *   CPF e o idnumber desta conta são apagados. A conta mais antiga fica com ele.
  *
  * As gravações são feitas direto no banco, sem disparar eventos de usuário,
  * para não chamar o próprio observador de novo.
@@ -33,18 +39,32 @@ namespace local_cpf;
 class sync {
     /** @var string O campo de perfil configurado não existe. */
     public const STATUS_NO_FIELD = 'nofield';
-    /** @var string O campo existe, mas não é do tipo CPF (brcpf). Nada é processado. */
+    /** @var string O campo existe, mas não está configurado como CPF validado. Nada é processado. */
     public const STATUS_MISCONFIGURED = 'misconfigured';
-    /** @var string O usuário não preencheu o CPF (ou não existe). */
+    /** @var string Sem CPF e sem idnumber: nada a fazer (ou o usuário não existe). */
     public const STATUS_EMPTY = 'empty';
+    /** @var string Sem CPF: o idnumber que havia foi apagado. */
+    public const STATUS_IDNUMBER_CLEARED = 'idnumber_cleared';
     /** @var string O idnumber já tinha o CPF. */
     public const STATUS_UNCHANGED = 'unchanged';
     /** @var string CPF válido gravado no idnumber. */
     public const STATUS_SYNCED = 'synced';
-    /** @var string CPF inválido apagado. */
+    /** @var string CPF inválido apagado (com o idnumber). */
     public const STATUS_CLEARED_INVALID = 'cleared_invalid';
-    /** @var string CPF já usado por outro usuário, apagado. */
+    /** @var string CPF de uma conta mais antiga, apagado (com o idnumber). */
     public const STATUS_CLEARED_DUPLICATE = 'cleared_duplicate';
+
+    /**
+     * Indica se a sincronização automática (eventos e tarefa agendada) está ligada.
+     *
+     * Ela vem desligada na instalação, para a primeira simulação e execução
+     * serem feitas pela linha de comando antes de qualquer usuário ser alterado.
+     *
+     * @return bool
+     */
+    public static function is_enabled(): bool {
+        return (bool) get_config('local_cpf', 'enabled');
+    }
 
     /**
      * Retorna o campo de perfil de CPF configurado.
@@ -58,22 +78,33 @@ class sync {
     }
 
     /**
-     * Verifica se o CPF já está no idnumber de outro usuário ativo.
+     * Verifica se uma conta ativa mais antiga tem o mesmo CPF no campo CPF.
      *
-     * O dono de um CPF é quem já o tem no idnumber.
+     * Compara só os números, como o brcpf. O idnumber não é consultado.
      *
-     * @param string $digits CPF só com números.
-     * @param int $exceptuserid Usuário a ignorar.
+     * @param \stdClass $field Campo de perfil.
+     * @param string $digits CPF só com números (válido).
+     * @param int $userid Usuário que está sendo conferido.
      * @return bool
      */
-    public static function is_used_by_other(string $digits, int $exceptuserid): bool {
+    public static function has_older_owner(\stdClass $field, string $digits, int $userid): bool {
         global $DB;
-        $sql = "SELECT 1
-                  FROM {user} u
-                 WHERE u.deleted = 0
-                   AND u.id <> :userid
-                   AND u.idnumber = :digits";
-        return $DB->record_exists_sql($sql, ['userid' => $exceptuserid, 'digits' => $digits]);
+        // Primeiro filtra no banco quem tem esses 11 números em ordem (com qualquer
+        // coisa entre eles); depois confere exatamente, só com os números.
+        $pattern = '%' . implode('%', str_split($digits)) . '%';
+        $sql = "SELECT d.data
+                  FROM {user_info_data} d
+                  JOIN {user} u ON u.id = d.userid AND u.deleted = 0
+                 WHERE d.fieldid = :fieldid
+                   AND d.userid < :userid
+                   AND " . $DB->sql_like('d.data', ':pattern');
+        $params = ['fieldid' => $field->id, 'userid' => $userid, 'pattern' => $pattern];
+        foreach ($DB->get_fieldset_sql($sql, $params) as $value) {
+            if (cpf::digits($value) === $digits) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -84,12 +115,21 @@ class sync {
      * @return string Uma das constantes STATUS_*.
      */
     public static function process_user(int $userid, bool $dryrun = false): string {
-        $claimed = [];
-        return self::process($userid, $dryrun, $claimed);
+        $field = self::get_field();
+        if (!$field) {
+            return self::STATUS_NO_FIELD;
+        }
+        if (fieldcheck::blocks_sync()) {
+            return self::STATUS_MISCONFIGURED;
+        }
+        return self::process($field, $userid, $dryrun);
     }
 
     /**
-     * Processa todos os usuários que têm o campo CPF preenchido.
+     * Processa todos os usuários que têm CPF ou idnumber preenchido.
+     *
+     * O resultado de cada usuário depende só dos dados do campo CPF (e não da
+     * ordem de processamento), então a simulação dá o mesmo resultado da execução.
      *
      * @param bool $dryrun Se verdadeiro, só informa o que faria.
      * @param callable|null $report Chamado com (int $userid, string $status) para cada usuário.
@@ -105,18 +145,16 @@ class sync {
             return [self::STATUS_MISCONFIGURED => 1];
         }
         $counts = [];
-        // CPFs já atribuídos nesta rodada. Na simulação nada é gravado, então é isto
-        // que faz a simulação prever os duplicados exatamente como a execução.
-        $claimed = [];
-        $sql = "SELECT d.userid
-                  FROM {user_info_data} d
-                  JOIN {user} u ON u.id = d.userid AND u.deleted = 0
-                 WHERE d.fieldid = :fieldid
-              ORDER BY d.userid";
+        $sql = "SELECT u.id
+                  FROM {user} u
+             LEFT JOIN {user_info_data} d ON d.userid = u.id AND d.fieldid = :fieldid
+                 WHERE u.deleted = 0
+                   AND (d.id IS NOT NULL OR u.idnumber <> '')
+              ORDER BY u.id";
         $rs = $DB->get_recordset_sql($sql, ['fieldid' => $field->id]);
         foreach ($rs as $record) {
-            $userid = (int) $record->userid;
-            $status = self::process($userid, $dryrun, $claimed);
+            $userid = (int) $record->id;
+            $status = self::process($field, $userid, $dryrun);
             $counts[$status] = ($counts[$status] ?? 0) + 1;
             if ($report) {
                 $report($userid, $status);
@@ -129,25 +167,28 @@ class sync {
     /**
      * Confere e sincroniza o CPF de um usuário.
      *
+     * @param \stdClass $field
      * @param int $userid
      * @param bool $dryrun
-     * @param array $claimed [cpf => userid] já atribuídos nesta rodada.
      * @return string
      */
-    private static function process(int $userid, bool $dryrun, array &$claimed): string {
+    private static function process(\stdClass $field, int $userid, bool $dryrun): string {
         global $DB;
 
-        $field = self::get_field();
-        if (!$field) {
-            return self::STATUS_NO_FIELD;
-        }
-        if (fieldcheck::blocks_sync()) {
-            return self::STATUS_MISCONFIGURED;
-        }
         $user = $DB->get_record('user', ['id' => $userid, 'deleted' => 0], 'id, idnumber');
-        $data = $DB->get_record('user_info_data', ['userid' => $userid, 'fieldid' => $field->id]);
-        if (!$user || !$data || trim($data->data) === '') {
+        if (!$user) {
             return self::STATUS_EMPTY;
+        }
+        $data = $DB->get_record('user_info_data', ['userid' => $userid, 'fieldid' => $field->id]);
+
+        if (!$data || trim($data->data) === '') {
+            if ((string) $user->idnumber === '') {
+                return self::STATUS_EMPTY;
+            }
+            if (!$dryrun) {
+                self::set_idnumber($userid, '');
+            }
+            return self::STATUS_IDNUMBER_CLEARED;
         }
 
         if (!cpf::is_valid($data->data)) {
@@ -158,27 +199,36 @@ class sync {
         }
 
         $digits = cpf::digits($data->data);
-        $claimedbyother = isset($claimed[$digits]) && $claimed[$digits] !== $userid;
-        if ($claimedbyother || self::is_used_by_other($digits, $userid)) {
+        if (self::has_older_owner($field, $digits, $userid)) {
             if (!$dryrun) {
                 self::clear($data, $field, 'duplicate');
             }
             return self::STATUS_CLEARED_DUPLICATE;
         }
-        $claimed[$digits] = $userid;
 
-        if ($user->idnumber === $digits) {
+        if ((string) $user->idnumber === $digits) {
             return self::STATUS_UNCHANGED;
         }
         if (!$dryrun) {
-            $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => $digits, 'timemodified' => time()]);
-            self::update_session_user($userid, null, $digits);
+            self::set_idnumber($userid, $digits);
         }
         return self::STATUS_SYNCED;
     }
 
     /**
-     * Apaga o CPF do campo de perfil e registra o motivo no log do Moodle.
+     * Grava o idnumber e atualiza a sessão, se for o usuário logado.
+     *
+     * @param int $userid
+     * @param string $idnumber
+     */
+    private static function set_idnumber(int $userid, string $idnumber): void {
+        global $DB;
+        $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => $idnumber, 'timemodified' => time()]);
+        self::update_session_user($userid, null, $idnumber);
+    }
+
+    /**
+     * Apaga o CPF do campo de perfil e o idnumber, e registra o motivo no log do Moodle.
      *
      * @param \stdClass $data Registro de user_info_data.
      * @param \stdClass $field Campo de perfil.
@@ -186,11 +236,15 @@ class sync {
      */
     private static function clear(\stdClass $data, \stdClass $field, string $reason): void {
         global $DB;
+        $userid = (int) $data->userid;
         $DB->delete_records('user_info_data', ['id' => $data->id]);
-        self::update_session_user((int) $data->userid, $field->shortname, null);
+        if ((string) $DB->get_field('user', 'idnumber', ['id' => $userid]) !== '') {
+            $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => '', 'timemodified' => time()]);
+        }
+        self::update_session_user($userid, $field->shortname, '');
         event\cpf_cleared::create([
             'context' => \context_system::instance(),
-            'relateduserid' => (int) $data->userid,
+            'relateduserid' => $userid,
             'other' => ['reason' => $reason],
         ])->trigger();
     }

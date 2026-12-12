@@ -28,7 +28,7 @@ class fieldcheck {
     public const DATATYPE = 'brcpf';
 
     /** @var string[] Problemas que impedem a sincronização. */
-    private const BLOCKING = ['nofield', 'datatype'];
+    private const BLOCKING = ['nofield', 'datatype', 'novalidation'];
 
     /**
      * Lista os problemas de configuração do campo CPF.
@@ -50,6 +50,10 @@ class fieldcheck {
         $problems = [];
         if ($field->datatype !== self::DATATYPE) {
             $problems['datatype'] = get_string('problem_datatype', 'local_cpf', $field->datatype);
+        } else if ((string) $field->param1 !== '' && (int) $field->param1 === 0) {
+            // Com a validação do brcpf desligada, o formulário aceitaria CPFs que a
+            // sincronização apagaria: as duas conferências têm que ser iguais.
+            $problems['novalidation'] = get_string('problem_novalidation', 'local_cpf');
         }
         if (empty($field->required)) {
             $problems['required'] = get_string('problem_required', 'local_cpf');

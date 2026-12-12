@@ -1,11 +1,37 @@
 # Changelog
 
+## [2.2.0] - 2026-12-12
+### Added
+- Convert an existing profile field to CPF input in place, and back to text.
+  Moodle does not let the type of an existing field be changed, so sites that
+  already store CPFs in a text field had to create a new field and migrate the
+  data. The field now keeps its id, short name, settings and stored values;
+  only the type changes and CPF validation is turned on. The text settings are
+  saved and restored when switching back (with a maximum length of at least 14,
+  so a CPF typed with dots and dash is not cut off).
+  - Page `user/profile/field/brcpf/convert.php` (site administrators), linked
+    from Site administration > Users > User profile fields, with a simulation
+    that counts valid, invalid, repeated and empty values before converting.
+  - CLI `cli/convert_field.php --field=<shortname> [--to=brcpf|text] [--execute]`.
+- Brazilian Portuguese strings for the new texts.
+### Changed
+- `$plugin->supported` now goes up to Moodle 5.3 (tested on 5.0 and 5.3).
+
 ## [2.1.2] - 2026-12-12
 ### Fixed
 - CPF validation no longer pads the value with leading zeros. Values without
   exactly 11 digits are now rejected. Before, inputs such as `191`, `0191` or a
   CPF missing its last two digits could be accepted (and stored) when the padded
   value happened to be a valid CPF.
+- A non-empty value without any digit (for example `abc`) is now rejected
+  instead of being saved as an empty CPF.
+- The input asks mobile browsers for the numeric keyboard (`inputmode="numeric"`).
+### Removed
+- `edit_field_set_data()`, which Moodle never called (the parent class has no
+  such method); the input mask already formats the stored digits.
+### Changed
+- CPF normalization and validation moved to `\profilefield_brcpf\cpf`, so other
+  code can use exactly the same rules as the form.
 ### Added
 - PHPUnit tests for the field validation (`tests/field_test.php`).
 

@@ -35,6 +35,7 @@ final class sync_test extends \advanced_testcase {
         require_once($CFG->dirroot . '/user/profile/lib.php');
         require_once($CFG->dirroot . '/user/lib.php');
         $this->resetAfterTest();
+        set_config('enabled', 1, 'local_cpf');
         $this->field = $this->getDataGenerator()->create_custom_profile_field([
             'datatype' => 'brcpf',
             'shortname' => 'cpf',
@@ -83,11 +84,21 @@ final class sync_test extends \advanced_testcase {
     /**
      * Cria um usuário sem CPF.
      *
+     * O idnumber, se informado, é gravado direto no banco depois da criação,
+     * porque o evento de criação já espelha o CPF (vazio) no idnumber.
+     *
      * @param array $record
      * @return \stdClass
      */
     private function create_plain_user(array $record = []): \stdClass {
-        return $this->getDataGenerator()->create_user($record);
+        global $DB;
+        $idnumber = $record['idnumber'] ?? null;
+        unset($record['idnumber']);
+        $user = $this->getDataGenerator()->create_user($record);
+        if ($idnumber !== null) {
+            $DB->set_field('user', 'idnumber', $idnumber, ['id' => $user->id]);
+        }
+        return $user;
     }
 
     public function test_valid_cpf_fills_idnumber_and_keeps_field(): void {
@@ -110,14 +121,32 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame('529.982.247-25', $this->get_cpf($user->id));
     }
 
-    public function test_invalid_cpf_clears_field_and_keeps_idnumber(): void {
-        $user = $this->create_plain_user(['idnumber' => '11144477735']);
+    public function test_changed_cpf_replaces_idnumber(): void {
+        $user = $this->create_plain_user(['idnumber' => '52998224725']);
+        $this->set_cpf_raw($user->id, '11144477735');
+
+        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($user->id));
+
+        $this->assertSame('11144477735', $this->get_idnumber($user->id));
+    }
+
+    public function test_idnumber_typed_by_hand_is_overwritten_by_cpf(): void {
+        $user = $this->create_plain_user(['idnumber' => 'MATRICULA-1']);
+        $this->set_cpf_raw($user->id, '52998224725');
+
+        sync::process_user($user->id);
+
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
+    }
+
+    public function test_invalid_cpf_clears_field_and_idnumber(): void {
+        $user = $this->create_plain_user(['idnumber' => '52998224725']);
         $this->set_cpf_raw($user->id, '529.982.247');
 
         $this->assertSame(sync::STATUS_CLEARED_INVALID, sync::process_user($user->id));
 
         $this->assertNull($this->get_cpf($user->id));
-        $this->assertSame('11144477735', $this->get_idnumber($user->id));
+        $this->assertSame('', $this->get_idnumber($user->id));
     }
 
     public function test_cleared_cpf_forces_profile_update(): void {
@@ -129,12 +158,27 @@ final class sync_test extends \advanced_testcase {
         $this->assertFalse(profile_has_required_custom_fields_set($user->id));
     }
 
-    public function test_empty_cpf_changes_nothing(): void {
-        $user = $this->create_plain_user(['idnumber' => 'ABC']);
+    public function test_empty_cpf_clears_idnumber(): void {
+        $user = $this->create_plain_user(['idnumber' => '52998224725']);
+
+        $this->assertSame(sync::STATUS_IDNUMBER_CLEARED, sync::process_user($user->id));
+
+        $this->assertSame('', $this->get_idnumber($user->id));
+    }
+
+    public function test_blank_cpf_clears_idnumber(): void {
+        $user = $this->create_plain_user(['idnumber' => '52998224725']);
+        $this->set_cpf_raw($user->id, '  ');
+
+        $this->assertSame(sync::STATUS_IDNUMBER_CLEARED, sync::process_user($user->id));
+
+        $this->assertSame('', $this->get_idnumber($user->id));
+    }
+
+    public function test_empty_cpf_and_empty_idnumber_is_nothing_to_do(): void {
+        $user = $this->create_plain_user();
 
         $this->assertSame(sync::STATUS_EMPTY, sync::process_user($user->id));
-
-        $this->assertSame('ABC', $this->get_idnumber($user->id));
     }
 
     public function test_already_synced_user_is_unchanged(): void {
@@ -144,71 +188,130 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame(sync::STATUS_UNCHANGED, sync::process_user($user->id));
     }
 
-    public function test_cpf_already_used_by_other_user_is_cleared(): void {
+    public function test_idnumber_of_other_user_is_never_checked(): void {
         $this->create_plain_user(['idnumber' => '52998224725']);
         $user = $this->create_plain_user();
         $this->set_cpf_raw($user->id, '52998224725');
 
-        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($user->id));
+        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($user->id));
 
-        $this->assertNull($this->get_cpf($user->id));
-        $this->assertSame('', $this->get_idnumber($user->id));
+        $this->assertSame('52998224725', $this->get_cpf($user->id));
     }
 
-    public function test_synced_owner_keeps_cpf_when_other_user_types_same_cpf(): void {
-        $owner = $this->create_plain_user(['idnumber' => '11144477735']);
-        $this->set_cpf_raw($owner->id, '111.444.777-35');
-        $other = $this->create_plain_user();
-        $this->set_cpf_raw($other->id, '11144477735');
+    public function test_oldest_account_keeps_duplicated_cpf(): void {
+        $oldest = $this->create_plain_user();
+        $newer = $this->create_plain_user(['idnumber' => '11144477735']);
+        $this->set_cpf_raw($oldest->id, '111.444.777-35');
+        $this->set_cpf_raw($newer->id, '11144477735');
 
-        $this->assertSame(sync::STATUS_UNCHANGED, sync::process_user($owner->id));
-        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($other->id));
+        // Mesmo que a conta mais nova seja processada primeiro e já tenha o idnumber.
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($newer->id));
+        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($oldest->id));
 
-        $this->assertSame('111.444.777-35', $this->get_cpf($owner->id));
-        $this->assertNull($this->get_cpf($other->id));
+        $this->assertSame('111.444.777-35', $this->get_cpf($oldest->id));
+        $this->assertSame('11144477735', $this->get_idnumber($oldest->id));
+        $this->assertNull($this->get_cpf($newer->id));
+        $this->assertSame('', $this->get_idnumber($newer->id));
     }
 
-    public function test_first_user_wins_when_nobody_is_synced_yet(): void {
+    public function test_cpf_with_extra_characters_counts_as_duplicate(): void {
+        $oldest = $this->create_plain_user();
+        $newer = $this->create_plain_user();
+        $this->set_cpf_raw($oldest->id, ' 529 982 247 25 ');
+        $this->set_cpf_raw($newer->id, '52998224725');
+
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($newer->id));
+    }
+
+    public function test_cpf_of_deleted_user_is_not_a_duplicate(): void {
+        global $DB;
+        $old = $this->create_plain_user();
+        $this->set_cpf_raw($old->id, '52998224725');
+        // Simula um registro que sobrou de um usuário apagado.
+        $DB->set_field('user', 'deleted', 1, ['id' => $old->id]);
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '52998224725');
+
+        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($user->id));
+    }
+
+    public function test_process_all_clears_duplicates_and_mirrors_everyone(): void {
         $first = $this->create_plain_user();
         $second = $this->create_plain_user();
+        $nocpf = $this->create_plain_user(['idnumber' => '99999999999']);
         $this->set_cpf_raw($first->id, '11144477735');
         $this->set_cpf_raw($second->id, '111.444.777-35');
 
         $counts = sync::process_all();
 
-        $this->assertSame([sync::STATUS_SYNCED => 1, sync::STATUS_CLEARED_DUPLICATE => 1], $counts);
+        $this->assertSame(1, $counts[sync::STATUS_SYNCED]);
+        $this->assertSame(1, $counts[sync::STATUS_CLEARED_DUPLICATE]);
+        $this->assertSame(1, $counts[sync::STATUS_IDNUMBER_CLEARED]);
         $this->assertSame('11144477735', $this->get_idnumber($first->id));
         $this->assertNull($this->get_cpf($second->id));
+        $this->assertSame('', $this->get_idnumber($nocpf->id));
     }
 
-    public function test_dry_run_predicts_duplicates_like_execution(): void {
-        $first = $this->create_plain_user();
-        $second = $this->create_plain_user();
-        $this->set_cpf_raw($first->id, '11144477735');
-        $this->set_cpf_raw($second->id, '111.444.777-35');
+    /**
+     * Cenário em que a simulação antiga errava: o idnumber de um usuário
+     * guardava um CPF que ele já trocou no campo.
+     */
+    public function test_dry_run_gives_same_result_as_execution(): void {
+        $a = $this->create_plain_user(['idnumber' => '52998224725']);
+        $b = $this->create_plain_user();
+        $c = $this->create_plain_user();
+        $d = $this->create_plain_user(['idnumber' => '12345']);
+        $this->set_cpf_raw($a->id, '11144477735');
+        $this->set_cpf_raw($b->id, '529.982.247-25');
+        $this->set_cpf_raw($c->id, '52998224725');
+        $this->set_cpf_raw($d->id, '529.982');
 
-        $counts = sync::process_all(true);
+        $simulated = [];
+        $dryrun = sync::process_all(true, function (int $userid, string $status) use (&$simulated): void {
+            $simulated[$userid] = $status;
+        });
+        $this->assertSame('52998224725', $this->get_idnumber($a->id));
+        $this->assertSame('52998224725', $this->get_cpf($c->id));
 
-        $this->assertSame([sync::STATUS_SYNCED => 1, sync::STATUS_CLEARED_DUPLICATE => 1], $counts);
-        $this->assertSame('', $this->get_idnumber($first->id));
-        $this->assertSame('111.444.777-35', $this->get_cpf($second->id));
+        $executed = [];
+        $real = sync::process_all(false, function (int $userid, string $status) use (&$executed): void {
+            $executed[$userid] = $status;
+        });
+
+        $this->assertSame($executed, $simulated);
+        $this->assertSame($real, $dryrun);
+        $this->assertSame(sync::STATUS_SYNCED, $executed[$b->id]);
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, $executed[$c->id]);
+        $this->assertSame(sync::STATUS_CLEARED_INVALID, $executed[$d->id]);
     }
 
     public function test_field_not_of_type_cpf_blocks_sync(): void {
         global $DB;
         $DB->set_field('user_info_field', 'datatype', 'text', ['id' => $this->field->id]);
-        $user = $this->create_plain_user();
+        $user = $this->create_plain_user(['idnumber' => '52998224725']);
         $this->set_cpf_raw($user->id, '123');
 
         $this->assertSame(sync::STATUS_MISCONFIGURED, sync::process_user($user->id));
         $this->assertSame([sync::STATUS_MISCONFIGURED => 1], sync::process_all());
         $this->assertSame('123', $this->get_cpf($user->id));
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
+    }
+
+    public function test_field_without_cpf_validation_blocks_sync(): void {
+        global $DB;
+        $DB->set_field('user_info_field', 'param1', '0', ['id' => $this->field->id]);
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '123');
+
+        $this->assertSame(sync::STATUS_MISCONFIGURED, sync::process_user($user->id));
+        $this->assertSame('123', $this->get_cpf($user->id));
     }
 
     public function test_cleared_cpf_is_logged_with_reason_and_without_cpf(): void {
-        $this->create_plain_user(['idnumber' => '52998224725']);
+        $owner = $this->create_plain_user();
         $invalid = $this->create_plain_user();
         $duplicate = $this->create_plain_user();
+        $this->set_cpf_raw($owner->id, '52998224725');
         $this->set_cpf_raw($invalid->id, '529.982.247');
         $this->set_cpf_raw($duplicate->id, '52998224725');
         $sink = $this->redirectEvents();
@@ -229,22 +332,17 @@ final class sync_test extends \advanced_testcase {
         $this->assertStringNotContainsString('529', $events[0]->get_description());
     }
 
-    public function test_cpf_of_deleted_user_is_not_a_duplicate(): void {
-        $old = $this->create_plain_user(['idnumber' => '52998224725']);
-        delete_user($old);
-        $user = $this->create_plain_user();
-        $this->set_cpf_raw($user->id, '52998224725');
-
-        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($user->id));
-    }
-
     public function test_dry_run_changes_nothing(): void {
-        $user = $this->create_plain_user();
+        $user = $this->create_plain_user(['idnumber' => '52998224725']);
         $this->set_cpf_raw($user->id, '529.982.247');
+        $nocpf = $this->create_plain_user(['idnumber' => '11144477735']);
 
         $this->assertSame(sync::STATUS_CLEARED_INVALID, sync::process_user($user->id, true));
+        $this->assertSame(sync::STATUS_IDNUMBER_CLEARED, sync::process_user($nocpf->id, true));
 
         $this->assertSame('529.982.247', $this->get_cpf($user->id));
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
+        $this->assertSame('11144477735', $this->get_idnumber($nocpf->id));
     }
 
     public function test_missing_profile_field_is_reported(): void {
@@ -274,8 +372,11 @@ final class sync_test extends \advanced_testcase {
         $this->set_cpf_raw($user->id, '52998224725');
 
         sync::process_user($user->id);
-
         $this->assertSame('52998224725', $USER->idnumber);
+
+        $this->set_cpf_raw($user->id, '123');
+        sync::process_user($user->id);
+        $this->assertSame('', $USER->idnumber);
     }
 
     public function test_user_created_event_triggers_sync(): void {
@@ -317,7 +418,7 @@ final class sync_test extends \advanced_testcase {
 
     public function test_scheduled_task_processes_all_users(): void {
         $valid = $this->create_plain_user();
-        $invalid = $this->create_plain_user();
+        $invalid = $this->create_plain_user(['idnumber' => '11144477735']);
         $this->set_cpf_raw($valid->id, '52998224725');
         $this->set_cpf_raw($invalid->id, '123');
 
@@ -328,5 +429,40 @@ final class sync_test extends \advanced_testcase {
 
         $this->assertSame('52998224725', $this->get_idnumber($valid->id));
         $this->assertNull($this->get_cpf($invalid->id));
+        $this->assertSame('', $this->get_idnumber($invalid->id));
+    }
+
+    public function test_events_do_nothing_while_automatic_sync_is_off(): void {
+        set_config('enabled', 0, 'local_cpf');
+        $user = $this->create_plain_user(['idnumber' => 'X']);
+        $this->set_cpf_raw($user->id, '123');
+
+        \core\event\user_updated::create_from_userid($user->id)->trigger();
+
+        $this->assertSame('123', $this->get_cpf($user->id));
+        $this->assertSame('X', $this->get_idnumber($user->id));
+    }
+
+    public function test_scheduled_task_does_nothing_while_automatic_sync_is_off(): void {
+        set_config('enabled', 0, 'local_cpf');
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '123');
+
+        $task = new task\sync_users();
+        ob_start();
+        $task->execute();
+        ob_end_clean();
+
+        $this->assertSame('123', $this->get_cpf($user->id));
+    }
+
+    public function test_command_line_sync_works_while_automatic_sync_is_off(): void {
+        set_config('enabled', 0, 'local_cpf');
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '52998224725');
+
+        sync::process_all();
+
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
     }
 }

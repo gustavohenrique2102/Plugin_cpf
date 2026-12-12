@@ -39,6 +39,10 @@ class sync_users extends \core\task\scheduled_task {
      * Executa a tarefa.
      */
     public function execute(): void {
+        if (!sync::is_enabled()) {
+            mtrace('local_cpf: sincronização automática desligada.');
+            return;
+        }
         $counts = sync::process_all();
         foreach ($counts as $status => $count) {
             mtrace("local_cpf: {$status} = {$count}");

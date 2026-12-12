@@ -66,6 +66,19 @@ final class fieldcheck_test extends \advanced_testcase {
         $this->assertTrue(fieldcheck::blocks_sync());
     }
 
+    public function test_field_with_cpf_validation_off_is_reported_and_blocks_sync(): void {
+        $this->create_field(['param1' => 0]);
+
+        $this->assertSame(['novalidation'], array_keys(fieldcheck::problems()));
+        $this->assertTrue(fieldcheck::blocks_sync());
+    }
+
+    public function test_field_with_cpf_validation_on_does_not_block(): void {
+        $this->create_field(['param1' => 1]);
+
+        $this->assertFalse(fieldcheck::blocks_sync());
+    }
+
     public function test_missing_field_is_reported(): void {
         $this->resetAfterTest();
 

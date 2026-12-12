@@ -41,6 +41,10 @@ if ($unrecognised) {
 if ($options['help']) {
     echo "Confere o CPF de todos os usuários e sincroniza com o idnumber.
 
+O idnumber vira um espelho do campo CPF: CPF válido vai para o idnumber
+(só números); CPF vazio, inválido ou repetido (de uma conta mais antiga)
+deixa o idnumber vazio. CPF inválido ou repetido também é apagado do campo.
+
 Sem opções, só SIMULA e lista os usuários que seriam alterados.
 
 Opções:
@@ -61,11 +65,19 @@ if (!$field) {
     cli_error('Campo personalizado de CPF não encontrado. Confira a configuração local_cpf | fieldshortname.');
 }
 if (\local_cpf\fieldcheck::blocks_sync()) {
-    cli_error('O campo CPF precisa ser do tipo "CPF input" (profilefield_brcpf). Nada foi processado.');
+    foreach (\local_cpf\fieldcheck::problems() as $problem) {
+        cli_problem($problem);
+    }
+    cli_error('Nada foi processado.');
 }
 
 foreach (\local_cpf\fieldcheck::problems() as $problem) {
     cli_problem('ATENÇÃO: ' . $problem);
+}
+
+if (!\local_cpf\sync::is_enabled()) {
+    cli_writeln('Sincronização automática DESLIGADA (eventos e tarefa agendada). Depois de executar, ligue em');
+    cli_writeln('Administração do site > Plugins > Plugins locais > CPF para Número de identificação.');
 }
 
 cli_writeln($dryrun ? '*** SIMULAÇÃO: nada será gravado (use --execute para gravar) ***' : '*** GRAVANDO ALTERAÇÕES ***');
@@ -90,7 +102,7 @@ $report = function (int $userid, string $status) use ($DB, $field, $options): vo
     }
     $username = $DB->get_field('user', 'username', ['id' => $userid]);
     $cpf = $DB->get_field('user_info_data', 'data', ['userid' => $userid, 'fieldid' => $field->id]);
-    $columns = [(string) $userid, (string) $username, $cpf === false ? '(apagado)' : (string) $cpf, $status];
+    $columns = [(string) $userid, (string) $username, $cpf === false ? '(sem CPF)' : (string) $cpf, $status];
     cli_writeln(implode(';', array_map('local_cpf_cli_column', $columns)));
 };
 

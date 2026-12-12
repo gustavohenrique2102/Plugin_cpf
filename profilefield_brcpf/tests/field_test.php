@@ -17,15 +17,15 @@
 namespace profilefield_brcpf;
 
 /**
- * Testes da validação do campo CPF.
+ * Tests for the CPF field validation.
  *
  * @package    profilefield_brcpf
- * @copyright  2026 Escola Superior
+ * @copyright  2026 Thiago Serrao
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\profile_field_brcpf::class)]
 final class field_test extends \advanced_testcase {
-    /** @var \profile_field_brcpf Campo em teste. */
+    /** @var \profile_field_brcpf Field under test. */
     private \profile_field_brcpf $field;
 
     protected function setUp(): void {
@@ -41,33 +41,33 @@ final class field_test extends \advanced_testcase {
     }
 
     /**
-     * Valida um valor como o formulário faz.
+     * Validates a value the way the form does.
      *
      * @param string $value
-     * @return array Erros.
+     * @return array Errors.
      */
     private function validate(string $value): array {
         return $this->field->edit_validate_field((object) ['id' => 0, 'profile_field_cpf' => $value]);
     }
 
     /**
-     * Valores que não têm exatamente 11 dígitos.
+     * Values without exactly 11 digits.
      *
      * @return array
      */
     public static function wrong_length_provider(): array {
         return [
-            '3 dígitos que viram CPF válido com zeros à esquerda' => ['191'],
-            '4 dígitos que viram CPF válido com zeros à esquerda' => ['0191'],
-            'CPF cortado, 9 dígitos que viram CPF válido' => ['143.890.026'],
-            '8 dígitos' => ['14389002'],
-            '10 dígitos (zero inicial perdido)' => ['1234567890'],
-            '12 dígitos' => ['529982247251'],
+            '3 digits that become a valid CPF when padded with zeros' => ['191'],
+            '4 digits that become a valid CPF when padded with zeros' => ['0191'],
+            'CPF cut to 9 digits that becomes a valid CPF when padded' => ['143.890.026'],
+            '8 digits' => ['14389002'],
+            '10 digits (leading zero lost)' => ['1234567890'],
+            '12 digits' => ['529982247251'],
         ];
     }
 
     /**
-     * Valores sem exatamente 11 dígitos são recusados.
+     * Values without exactly 11 digits are rejected.
      *
      * @param string $value
      */
@@ -84,5 +84,30 @@ final class field_test extends \advanced_testcase {
 
     public function test_wrong_check_digit_is_rejected(): void {
         $this->assertNotEmpty($this->validate('529.982.247-26'));
+    }
+
+    public function test_text_without_digits_is_rejected(): void {
+        $this->assertSame(['profile_field_cpf' => get_string('invalidcpf', 'profilefield_brcpf')], $this->validate('abc'));
+        $this->assertNotEmpty($this->validate('---'));
+    }
+
+    public function test_blank_value_is_left_to_the_required_setting(): void {
+        $this->assertSame([], $this->validate(''));
+        $this->assertSame([], $this->validate('   '));
+    }
+
+    public function test_input_asks_for_numeric_keyboard(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/formslib.php');
+        $mform = new \MoodleQuickForm('test', 'post', '');
+
+        $this->field->edit_field_add($mform);
+
+        $this->assertSame('numeric', $mform->getElement('profile_field_cpf')->getAttribute('inputmode'));
+    }
+
+    public function test_unused_method_was_removed(): void {
+        // The parent class has no edit_field_set_data(); Moodle never called it.
+        $this->assertFalse(method_exists(\profile_field_brcpf::class, 'edit_field_set_data'));
     }
 }

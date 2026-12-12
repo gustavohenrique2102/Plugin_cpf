@@ -26,38 +26,49 @@ sem depender do histórico da conversa. Atualize a cada mudança relevante.
 
 Os web services e as integrações não pesquisam por campos personalizados de perfil. O valor aparece na resposta, mas não serve como filtro. Além disso, alguns CPFs estavam gravados sem os 2 últimos dígitos.
 
-## 4. Arquitetura atual (desde 12/12/2026)
+## 4. Arquitetura atual
 
 | Componente | Função |
 |---|---|
-| `profilefield_brcpf/` | Tipo de campo **"CPF input"**, da comunidade (Thiago Serrao), **com a nossa correção**. Faz a máscara e valida dentro dos formulários: cadastro, editar perfil, administrador e CSV. Guarda só os números. Bloqueia duplicados. Traz comandos de migração. |
-| `local_cpf/` | **Só a ligação CPF → `idnumber`**: observadores (criação, atualização, login), tarefa diária, comando de linha, limpeza de CPF inválido ou duplicado e evento de log. |
+| `profilefield_brcpf/` | Tipo de campo **"CPF input"**, da comunidade (Thiago Serrao), **com as nossas correções e a conversão de campo**. Faz **toda a conferência do CPF** dentro dos formulários (cadastro, editar perfil, administrador e CSV): máscara, CPF válido e CPF não repetido. Converte o campo de texto existente em "CPF input", **no lugar**, e volta para texto. |
+| `local_cpf/` | **Só o espelho CPF → `idnumber`**: observadores (criação, atualização, login), tarefa diária, comando de linha, chave de ativação, limpeza de CPF inválido ou repetido e evento de log. |
 | `extras/script-whatsapp.html` | Máscara do WhatsApp para o HTML adicional. A máscara do CPF saiu, porque o brcpf tem a dele. |
 
-**Histórico:** a primeira versão (0.1.0) do `local_cpf` validava no cadastro, formatava o campo e bloqueava o `idnumber` na instalação. Depois da auditoria e da descoberta do brcpf, o escopo foi reduzido. Isso estava nos commits até `edb5d96`.
+**Histórico:**
+- 0.1.0: o `local_cpf` validava no cadastro, formatava o campo e bloqueava o `idnumber` na instalação.
+- 0.2.0: depois da auditoria 1 e da descoberta do brcpf, o escopo foi reduzido à ligação com o `idnumber`. O passo a passo criava um campo novo e migrava os dados.
+- 0.3.0 (atual): o `idnumber` virou espelho do campo, toda conferência ficou no campo, e o campo existente é convertido no lugar (pedido do responsável depois da auditoria 2).
 
 ## 5. Decisões e motivos
 
 | Decisão | Motivo |
 |---|---|
 | Copiar o CPF para o `idnumber`, só com números | O `idnumber` pode ser pesquisado em web services. Nenhum plugin da comunidade faz isso: conferido no código de 5 plugins. |
+| **O `idnumber` é espelho do campo CPF** | Definido pelo responsável: CPF alterado, `idnumber` muda; CPF apagado (ou vazio, inválido, repetido), `idnumber` vazio. Ele não tem vida própria. |
+| **Nenhuma conferência no `idnumber`; toda conferência no campo CPF** | Definido pelo responsável. Resolve o item 10 da auditoria 2 (formulário e sincronização olhavam lugares diferentes). |
+| "Válido" no `local_cpf` = mesma regra do brcpf (tira o que não é número, 11 dígitos, dígitos verificadores) | O formulário e o espelho nunca discordam. |
+| CPF repetido (dados antigos): **a conta mais antiga fica** com o CPF | Decide só pelo campo, sem depender da ordem: a simulação dá o mesmo resultado da execução (itens 7 e 8 da auditoria 2). Custo aceito: se a conta mais antiga digitou errado, o titular verdadeiro perde o CPF e precisa pedir correção. |
+| **Converter o campo existente**, sem criar campo novo | Pedido do responsável: um campo novo conflitaria com o atual. O Moodle não deixa trocar o tipo pela tela, então o brcpf ganhou uma página e um comando de conversão (com simulação e volta para texto). |
+| A conversão fica **dentro do brcpf** | Pedido do responsável: é função do tipo de campo e serve a qualquer site que já tem um campo de CPF. Vai para o autor como parte 2, separada das correções. |
+| A conversão não altera os valores | Só a definição do campo muda; é totalmente reversível. Os inválidos são tratados pelo `local_cpf`, com simulação antes. |
+| Sincronização automática **desligada na instalação** | Ordem segura (item 12 da auditoria 2): primeiro a simulação e a execução pela linha de comando, depois liga. |
+| Sem sincronização se o campo não for "CPF input" com a validação ligada | Evita apagar valores por erro de configuração e evita formulário e espelho discordarem. |
 | Validação só pela conta dos dígitos verificadores | Suficiente para a instituição. Consultar a Receita Federal foi descartado. |
-| Usar o brcpf em vez de criar um tipo de campo próprio | Já existe e cobre o principal. O nosso plugin fica pequeno. |
-| Manter uma **cópia corrigida** do brcpf | O brcpf aceitava CPF incompleto (veja a seção 6). A correção vai para o autor. Se ele aceitar, voltamos à versão oficial; se não, fica a nossa. |
-| CPF inválido: apagar o campo de perfil, sem mexer no `idnumber` | Com o campo vazio e obrigatório, o Moodle obriga o usuário a preencher. Com o brcpf, isso quase só acontece com dados antigos ou vindos de web service. |
-| Troca para um CPF inválido: o `idnumber` mantém o CPF antigo | Regra definida pelo responsável. |
-| O dono do CPF é quem já o tem no `idnumber` | Corrige o bug em que o dono legítimo perdia o CPF. Entre usuários não sincronizados, o primeiro processado fica com o CPF. |
-| Mensagem "CPF já cadastrado" mantida | O CPF não serve para login, e a mensagem não mostra nome nem e-mail. O risco de revelar que a pessoa tem cadastro foi aceito pelo responsável. |
-| Bloqueio do `idnumber` feito **manualmente** em cada método de autenticação | Há vários métodos de login. O responsável prefere configurar. O plugin não mexe nisso. |
-| Sem sincronização se o campo não for do tipo brcpf | Evita apagar valores por erro de configuração (item 9 da auditoria). |
+| Manter uma **cópia corrigida** do brcpf | O brcpf aceitava CPF incompleto (veja a seção 6). As correções vão para o autor. Se ele aceitar, voltamos à versão oficial; se não, fica a nossa. |
+| Mensagem "CPF já cadastrado" mantida | O CPF não serve para login, e a mensagem não mostra nome nem e-mail. Risco aceito pelo responsável. |
+| Bloqueio do `idnumber` feito **manualmente** em cada método de autenticação | Há vários métodos de login. O plugin não mexe nisso. **O campo CPF não deve ser bloqueado.** |
 
-## 6. Bug corrigido no brcpf
+## 6. Correções no brcpf
 
-`validate_cpf()` completava o valor com zeros à esquerda. `191` virava `00000000191`, um CPF válido, e era aceito e gravado. Cerca de 1% dos CPFs cortados em 9 dígitos também passava. Isso foi confirmado no navegador, no 5.0 e no 5.3. **Correção:** exigir exatamente 11 dígitos. O material para o autor está em [correcao-brcpf.md](correcao-brcpf.md), com o patch em [brcpf-correcao-zeros.patch](brcpf-correcao-zeros.patch).
+1. `validate_cpf()` completava o valor com zeros à esquerda: `191` virava `00000000191`, um CPF válido, e era aceito e gravado. Cerca de 1% dos CPFs cortados em 9 dígitos também passava (confirmado no navegador, no 5.0 e no 5.3). **Correção:** exigir exatamente 11 dígitos.
+2. Texto sem números (`abc`) passava como vazio. **Correção:** só é vazio o que vem vazio.
+3. `edit_field_set_data()` nunca era chamado pelo Moodle: removido.
+4. Teclado numérico no celular (`inputmode="numeric"`).
+5. **Novidade:** conversão de campo de texto existente para "CPF input" e de volta.
 
-**Ainda não corrigido no brcpf** (só relatado ao autor): ele não ignora usuários excluídos na checagem de duplicidade e carrega todos os CPFs a cada validação.
+Material para o autor, em duas partes independentes: [correcao-brcpf.md](correcao-brcpf.md).
 
-## 7. Auditoria externa (commit a1a29f0)
+## 7. Auditoria externa 1 (commit a1a29f0)
 
 | # | Item | Situação |
 |---|---|---|
@@ -79,16 +90,35 @@ Os web services e as integrações não pesquisam por campos personalizados de p
 
 A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior do plugin), e todos passaram.
 
+**Revisão com as regras novas:** os itens 6, 8 e 9 continuam resolvidos. No item 9, a conferência também bloqueia a sincronização quando a validação do brcpf está desligada.
+
+## 7b. Auditoria externa 2 (commit c380ee8)
+
+| # | Item | Situação |
+|---|---|---|
+| 1 | Comando de migração do brcpf sobrescreve valores | Evitado: não usamos mais a migração; o campo é convertido no lugar |
+| 2 | Checagem de repetidos do brcpf lê todos os CPFs | Relatado ao autor, não corrigido (baixo impacto) |
+| 3 | Texto sem números passa no brcpf | Corrigido (parte 1) |
+| 4 | Exportação de privacidade | Herdado do Moodle/brcpf; não alterado |
+| 5 | Método `edit_field_set_data` morto | Removido (parte 1) |
+| 6 | `idnumber` desatualizado quando o CPF é apagado | Corrigido: o `idnumber` é espelho e fica vazio |
+| 7 | Simulação diverge quando um número é liberado | Corrigido: a decisão depende só do campo; testado (mesmo resultado na simulação e na execução) |
+| 8 | Conferências separadas / `idnumber` repetido | Corrigido: conferência só no campo, conta mais antiga fica |
+| 9 | Conferência do campo incompleta e dependência | Validação desligada agora bloqueia; dependência exige a versão corrigida do brcpf (`2026121201`) |
+| 10 | Formulário e sincronização conferem lugares diferentes | Corrigido: mesma regra e mesmo lugar (o campo) |
+| 11 | Exposição | Repete itens da auditoria 1 |
+| 12 | Ordem da migração | Corrigido: converter no lugar, sincronização automática desligada até a primeira execução manual |
+| 13 | Layout em 360 px | Fora do escopo |
+
 ## 8. O que foi feito
 
-- [x] `local_cpf` 0.2.0: sincronização com o `idnumber`, simulação fiel, evento de log, erro sem dados pessoais, conferência do campo
-- [x] `profilefield_brcpf` 2.1.2: correção dos zeros mais 8 testes
+- [x] `local_cpf` 0.3.0: espelho do campo no `idnumber`, conferência só no campo, conta mais antiga fica, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
+- [x] `profilefield_brcpf` 2.2.0: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
 - [x] Script do WhatsApp com +55, cursor, `/user/edit.php` e Cancelar (5 cenários testados no navegador)
-- [x] 41 testes no `local_cpf` e 8 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**
-- [x] **Migração completa testada** no 5.0 e no 5.3: campo texto → campo brcpf → `idnumber`
-- [x] 10 cenários no navegador após a migração, no 5.0 e no 5.3: cadastro com `191`, com CPF cortado, com duplicado e válido; usuário com CPF apagado forçado a corrigir; erro no formulário de edição; `idnumber` travado; CPF formatado no perfil
+- [x] 55 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
+- [x] **21 cenários no navegador, no 5.0 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
 - [x] Padrão de código do Moodle (phpcs `moodle-extra`) sem pendências nos arquivos nossos
-- [x] Passo a passo e patch para o autor do brcpf
+- [x] Material para o autor do brcpf em duas partes, com os patches verificados sobre o código original
 
 ## 9. O que NÃO foi feito, ou está pendente
 
@@ -97,15 +127,15 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 - [ ] Informar a versão do Moodle de produção.
 
 **No site de produção (com o responsável):**
-- [ ] Seguir o README: instalar, migrar o campo, rodar a sincronização, apagar o campo antigo, bloquear o `idnumber` em cada método e trocar o script.
+- [ ] Seguir o README: instalar o brcpf, converter o campo, instalar o local_cpf, simular e executar, ligar a sincronização automática, bloquear o `idnumber` em cada método e trocar o script.
 - [ ] Avisar os usuários que terão o CPF apagado.
-- [ ] Enviar a correção ao autor do brcpf ([correcao-brcpf.md](correcao-brcpf.md)).
+- [ ] Enviar as duas partes ao autor do brcpf ([correcao-brcpf.md](correcao-brcpf.md)).
 
 **Limitações conhecidas:**
 - 5.1 e 5.2 não foram testados nesta versão, só no 5.0 e no 5.3. A auditoria testou a versão anterior no 5.1 e no 5.2.
-- O brcpf não declara suporte ao 5.3, mas funcionou nos testes.
+- A checagem de repetidos do brcpf considera dados que sobraram de contas excluídas (raro: o Moodle apaga esses dados ao excluir a conta); o espelho os ignora.
 - Criação de usuário por web service não passa pela validação do brcpf. O `local_cpf` limpa depois.
-- O brcpf não ignora usuários excluídos na checagem de duplicidade.
+- Com a sincronização automática ligada, quem não tem CPF (inclusive o administrador) fica com o `idnumber` vazio: é o espelho.
 - Sem integração contínua (GitHub Actions).
 
 **Fora do escopo:**

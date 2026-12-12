@@ -1,0 +1,322 @@
+diff -ruN a/CHANGES.md b/CHANGES.md
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -1,5 +1,23 @@
+ # Changelog
+ 
++## [2.1.2] - 2026-12-12
++### Fixed
++- CPF validation no longer pads the value with leading zeros. Values without
++  exactly 11 digits are now rejected. Before, inputs such as `191`, `0191` or a
++  CPF missing its last two digits could be accepted (and stored) when the padded
++  value happened to be a valid CPF.
++- A non-empty value without any digit (for example `abc`) is now rejected
++  instead of being saved as an empty CPF.
++- The input asks mobile browsers for the numeric keyboard (`inputmode="numeric"`).
++### Removed
++- `edit_field_set_data()`, which Moodle never called (the parent class has no
++  such method); the input mask already formats the stored digits.
++### Changed
++- CPF normalization and validation moved to `\profilefield_brcpf\cpf`, so other
++  code can use exactly the same rules as the form.
++### Added
++- PHPUnit tests for the field validation (`tests/field_test.php`).
++
+ ## [2.1.1] - 2026-08-28
+ ### Fixed
+ - `cli/migrate_cpf.php --dry-run` now correctly counts records that would
+diff -ruN a/classes/cpf.php b/classes/cpf.php
+--- a/classes/cpf.php
++++ b/classes/cpf.php
+@@ -0,0 +1,71 @@
++<?php
++// This file is part of Moodle - https://moodle.org/
++//
++// Moodle is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// Moodle is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
++
++namespace profilefield_brcpf;
++
++/**
++ * CPF normalization and validation, shared by the profile field and the converter.
++ *
++ * @package   profilefield_brcpf
++ * @copyright 2026 Thiago Serrao
++ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
++ */
++class cpf {
++    /**
++     * Strips all non-digit characters.
++     *
++     * @param string|null $cpf Raw CPF value.
++     * @return string Digits-only string, or empty string for null input.
++     */
++    public static function normalize(?string $cpf): string {
++        if ($cpf === null) {
++            return '';
++        }
++        return preg_replace('/[^0-9]/', '', $cpf);
++    }
++
++    /**
++     * Validates a digits-only CPF by checking its two verification digits.
++     *
++     * @param string $cpf Digits-only CPF.
++     * @return bool True if mathematically valid.
++     */
++    public static function is_valid(string $cpf): bool {
++        // Exactly 11 digits. Do not pad with leading zeros: an incomplete value
++        // such as "191" would become "00000000191", which is a valid CPF.
++        if (!preg_match('/^\d{11}$/', $cpf)) {
++            return false;
++        }
++
++        // Reject sequences of identical digits (e.g. 000.000.000-00).
++        if (preg_match('/^(\d)\1{10}$/', $cpf)) {
++            return false;
++        }
++
++        for ($t = 9; $t < 11; $t++) {
++            $sum = 0;
++            for ($c = 0; $c < $t; $c++) {
++                $sum += (int)$cpf[$c] * (($t + 1) - $c);
++            }
++            $digit = ((10 * $sum) % 11) % 10;
++            if ((int)$cpf[$c] !== $digit) {
++                return false;
++            }
++        }
++
++        return true;
++    }
++}
+diff -ruN a/field.class.php b/field.class.php
+--- a/field.class.php
++++ b/field.class.php
+@@ -42,7 +42,7 @@
+             'text',
+             $this->inputname,
+             format_string($this->field->name),
+-            'maxlength="14" size="14"'
++            'maxlength="14" size="14" inputmode="numeric"'
+         );
+         $mform->setType($this->inputname, PARAM_TEXT);
+ 
+@@ -50,20 +50,6 @@
+     }
+ 
+     /**
+-     * Pre-formats the stored digits as XXX.XXX.XXX-XX when loading into the edit form.
+-     *
+-     * @param stdClass $data The user data object.
+-     */
+-    public function edit_field_set_data($data) {
+-        parent::edit_field_set_data($data);
+-        $digits = $this->normalize_cpf($this->data);
+-        if (strlen($digits) === 11) {
+-            $this->data = substr($digits, 0, 3) . '.' . substr($digits, 3, 3) . '.'
+-                        . substr($digits, 6, 3) . '-' . substr($digits, 9, 2);
+-        }
+-    }
+-
+-    /**
+      * Validates the CPF field: checks format first, then uniqueness.
+      *
+      * @param stdClass $usernew The submitted user data.
+@@ -76,9 +62,10 @@
+             return $errors;
+         }
+ 
+-        $cpf = $this->normalize_cpf($usernew->{$this->inputname});
++        $raw = trim((string)$usernew->{$this->inputname});
++        $cpf = $this->normalize_cpf($raw);
+ 
+-        if ($cpf === '') {
++        if ($raw === '') {
+             return $errors;
+         }
+ 
+@@ -160,29 +147,7 @@
+      * @return bool True if mathematically valid.
+      */
+     private function validate_cpf($cpf) {
+-        $cpf = str_pad($cpf, 11, '0', STR_PAD_LEFT);
+-
+-        if (strlen($cpf) !== 11) {
+-            return false;
+-        }
+-
+-        // Reject sequences of identical digits (e.g. 000.000.000-00).
+-        if (preg_match('/^(\d)\1{10}$/', $cpf)) {
+-            return false;
+-        }
+-
+-        for ($t = 9; $t < 11; $t++) {
+-            $sum = 0;
+-            for ($c = 0; $c < $t; $c++) {
+-                $sum += (int)$cpf[$c] * (($t + 1) - $c);
+-            }
+-            $digit = ((10 * $sum) % 11) % 10;
+-            if ((int)$cpf[$c] !== $digit) {
+-                return false;
+-            }
+-        }
+-
+-        return true;
++        return \profilefield_brcpf\cpf::is_valid((string)$cpf);
+     }
+ 
+     /**
+@@ -203,9 +168,6 @@
+      * @return string Digits-only string, or empty string for null input.
+      */
+     private function normalize_cpf($cpf) {
+-        if ($cpf === null) {
+-            return '';
+-        }
+-        return preg_replace('/[^0-9]/', '', (string)$cpf);
++        return \profilefield_brcpf\cpf::normalize($cpf === null ? null : (string)$cpf);
+     }
+ }
+diff -ruN a/tests/field_test.php b/tests/field_test.php
+--- a/tests/field_test.php
++++ b/tests/field_test.php
+@@ -0,0 +1,113 @@
++<?php
++// This file is part of Moodle - https://moodle.org/
++//
++// Moodle is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// Moodle is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
++
++namespace profilefield_brcpf;
++
++/**
++ * Tests for the CPF field validation.
++ *
++ * @package    profilefield_brcpf
++ * @copyright  2026 Thiago Serrao
++ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
++ */
++#[\PHPUnit\Framework\Attributes\CoversClass(\profile_field_brcpf::class)]
++final class field_test extends \advanced_testcase {
++    /** @var \profile_field_brcpf Field under test. */
++    private \profile_field_brcpf $field;
++
++    protected function setUp(): void {
++        global $CFG;
++        parent::setUp();
++        require_once($CFG->dirroot . '/user/profile/lib.php');
++        require_once($CFG->dirroot . '/user/profile/field/brcpf/field.class.php');
++        $this->resetAfterTest();
++        $record = $this->getDataGenerator()->create_custom_profile_field([
++            'datatype' => 'brcpf', 'shortname' => 'cpf', 'name' => 'CPF', 'param1' => 1,
++        ]);
++        $this->field = new \profile_field_brcpf($record->id, 0);
++    }
++
++    /**
++     * Validates a value the way the form does.
++     *
++     * @param string $value
++     * @return array Errors.
++     */
++    private function validate(string $value): array {
++        return $this->field->edit_validate_field((object) ['id' => 0, 'profile_field_cpf' => $value]);
++    }
++
++    /**
++     * Values without exactly 11 digits.
++     *
++     * @return array
++     */
++    public static function wrong_length_provider(): array {
++        return [
++            '3 digits that become a valid CPF when padded with zeros' => ['191'],
++            '4 digits that become a valid CPF when padded with zeros' => ['0191'],
++            'CPF cut to 9 digits that becomes a valid CPF when padded' => ['143.890.026'],
++            '8 digits' => ['14389002'],
++            '10 digits (leading zero lost)' => ['1234567890'],
++            '12 digits' => ['529982247251'],
++        ];
++    }
++
++    /**
++     * Values without exactly 11 digits are rejected.
++     *
++     * @param string $value
++     */
++    #[\PHPUnit\Framework\Attributes\DataProvider('wrong_length_provider')]
++    public function test_value_without_11_digits_is_rejected(string $value): void {
++        $this->assertSame(['profile_field_cpf' => get_string('invalidcpf', 'profilefield_brcpf')], $this->validate($value));
++    }
++
++    public function test_valid_cpf_is_accepted(): void {
++        $this->assertSame([], $this->validate('529.982.247-25'));
++        $this->assertSame([], $this->validate('52998224725'));
++        $this->assertSame([], $this->validate('012.345.678-90'));
++    }
++
++    public function test_wrong_check_digit_is_rejected(): void {
++        $this->assertNotEmpty($this->validate('529.982.247-26'));
++    }
++
++    public function test_text_without_digits_is_rejected(): void {
++        $this->assertSame(['profile_field_cpf' => get_string('invalidcpf', 'profilefield_brcpf')], $this->validate('abc'));
++        $this->assertNotEmpty($this->validate('---'));
++    }
++
++    public function test_blank_value_is_left_to_the_required_setting(): void {
++        $this->assertSame([], $this->validate(''));
++        $this->assertSame([], $this->validate('   '));
++    }
++
++    public function test_input_asks_for_numeric_keyboard(): void {
++        global $CFG;
++        require_once($CFG->libdir . '/formslib.php');
++        $mform = new \MoodleQuickForm('test', 'post', '');
++
++        $this->field->edit_field_add($mform);
++
++        $this->assertSame('numeric', $mform->getElement('profile_field_cpf')->getAttribute('inputmode'));
++    }
++
++    public function test_unused_method_was_removed(): void {
++        // The parent class has no edit_field_set_data(); Moodle never called it.
++        $this->assertFalse(method_exists(\profile_field_brcpf::class, 'edit_field_set_data'));
++    }
++}
+diff -ruN a/version.php b/version.php
+--- a/version.php
++++ b/version.php
+@@ -24,9 +24,9 @@
+ 
+ defined('MOODLE_INTERNAL') || die();
+ 
+-$plugin->version    = 2026082803;
++$plugin->version    = 2026121200;
+ $plugin->requires   = 2024100700;  // Moodle 4.5.
+ $plugin->supported  = [405, 502];
+ $plugin->component  = 'profilefield_brcpf';
+ $plugin->maturity   = MATURITY_STABLE;
+-$plugin->release    = '2.1.1';
++$plugin->release    = '2.1.2';

@@ -24,6 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['enabled'] = 'Enable automatic sync';
+$string['enabled_desc'] = 'When on, the ID number is updated on sign-up, profile edit, login and by the daily scheduled task. It is off after installation: first run the simulation and the execution from the command line (local/cpf/cli/sync.php), then turn it on.';
 $string['event_cpf_cleared'] = 'CPF cleared';
 $string['fieldshortname'] = 'CPF profile field';
 $string['fieldshortname_desc'] = 'Short name of the custom profile field that holds the CPF. It must be of type "CPF input" (profilefield_brcpf), required, unlocked and visible to the user, so that Moodle asks the user to fill it in again when an invalid CPF is cleared.';
@@ -33,6 +35,7 @@ $string['pluginname'] = 'CPF to ID number';
 $string['privacy:metadata'] = 'The CPF to ID number plugin does not store any personal data of its own. It copies the CPF into the standard ID number field.';
 $string['problem_datatype'] = 'The CPF field is of type "{$a}". It must be of type "CPF input" (profilefield_brcpf). Nothing is synced until this is fixed.';
 $string['problem_locked'] = 'The CPF field is locked. Moodle does not ask users to fill in locked fields, so a cleared CPF would never be requested again.';
+$string['problem_novalidation'] = 'The CPF field\'s "Require validation" option is off. The form would accept invalid CPFs that the sync would then clear. Nothing is synced until it is turned on.';
 $string['problem_nofield'] = 'Custom profile field with short name "{$a}" not found.';
 $string['problem_public'] = 'The CPF field is visible to everyone. Consider "Visible to user", so that other users cannot see the CPF on the profile page.';
 $string['problem_required'] = 'The CPF field is not required. Moodle only asks users to fill in required fields, so a cleared CPF would not be requested again.';

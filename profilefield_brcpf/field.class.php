@@ -42,25 +42,11 @@ class profile_field_brcpf extends profile_field_base {
             'text',
             $this->inputname,
             format_string($this->field->name),
-            'maxlength="14" size="14"'
+            'maxlength="14" size="14" inputmode="numeric"'
         );
         $mform->setType($this->inputname, PARAM_TEXT);
 
         $PAGE->requires->js_call_amd('profilefield_brcpf/cpf_mask', 'init', [$this->inputname]);
-    }
-
-    /**
-     * Pre-formats the stored digits as XXX.XXX.XXX-XX when loading into the edit form.
-     *
-     * @param stdClass $data The user data object.
-     */
-    public function edit_field_set_data($data) {
-        parent::edit_field_set_data($data);
-        $digits = $this->normalize_cpf($this->data);
-        if (strlen($digits) === 11) {
-            $this->data = substr($digits, 0, 3) . '.' . substr($digits, 3, 3) . '.'
-                        . substr($digits, 6, 3) . '-' . substr($digits, 9, 2);
-        }
     }
 
     /**
@@ -76,9 +62,10 @@ class profile_field_brcpf extends profile_field_base {
             return $errors;
         }
 
-        $cpf = $this->normalize_cpf($usernew->{$this->inputname});
+        $raw = trim((string)$usernew->{$this->inputname});
+        $cpf = $this->normalize_cpf($raw);
 
-        if ($cpf === '') {
+        if ($raw === '') {
             return $errors;
         }
 
@@ -160,29 +147,7 @@ class profile_field_brcpf extends profile_field_base {
      * @return bool True if mathematically valid.
      */
     private function validate_cpf($cpf) {
-        // Exactly 11 digits. Do not pad with leading zeros: an incomplete value
-        // such as "191" would become "00000000191", which is a valid CPF.
-        if (strlen($cpf) !== 11) {
-            return false;
-        }
-
-        // Reject sequences of identical digits (e.g. 000.000.000-00).
-        if (preg_match('/^(\d)\1{10}$/', $cpf)) {
-            return false;
-        }
-
-        for ($t = 9; $t < 11; $t++) {
-            $sum = 0;
-            for ($c = 0; $c < $t; $c++) {
-                $sum += (int)$cpf[$c] * (($t + 1) - $c);
-            }
-            $digit = ((10 * $sum) % 11) % 10;
-            if ((int)$cpf[$c] !== $digit) {
-                return false;
-            }
-        }
-
-        return true;
+        return \profilefield_brcpf\cpf::is_valid((string)$cpf);
     }
 
     /**
@@ -203,9 +168,6 @@ class profile_field_brcpf extends profile_field_base {
      * @return string Digits-only string, or empty string for null input.
      */
     private function normalize_cpf($cpf) {
-        if ($cpf === null) {
-            return '';
-        }
-        return preg_replace('/[^0-9]/', '', (string)$cpf);
+        return \profilefield_brcpf\cpf::normalize($cpf === null ? null : (string)$cpf);
     }
 }

@@ -24,6 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['enabled'] = 'Ativar sincronização automática';
+$string['enabled_desc'] = 'Quando ligada, o idnumber é atualizado no cadastro, na edição do perfil, no login e na tarefa agendada diária. Vem desligada na instalação: rode antes a simulação e a execução pela linha de comando (local/cpf/cli/sync.php) e só depois ligue.';
 $string['event_cpf_cleared'] = 'CPF apagado';
 $string['fieldshortname'] = 'Campo de perfil do CPF';
 $string['fieldshortname_desc'] = 'Nome breve (shortname) do campo personalizado de perfil que guarda o CPF. Ele deve ser do tipo "CPF input" (profilefield_brcpf), obrigatório, desbloqueado e visível para o usuário, para que o Moodle peça o preenchimento de novo quando um CPF inválido for apagado.';
@@ -33,6 +35,7 @@ $string['pluginname'] = 'CPF para Número de identificação';
 $string['privacy:metadata'] = 'O plugin CPF para Número de identificação não guarda dados pessoais próprios. Ele copia o CPF para o campo nativo Número de identificação.';
 $string['problem_datatype'] = 'O campo CPF é do tipo "{$a}". Ele precisa ser do tipo "CPF input" (profilefield_brcpf). Nada é sincronizado enquanto isso não for corrigido.';
 $string['problem_locked'] = 'O campo CPF está bloqueado. O Moodle não pede o preenchimento de campos bloqueados, então um CPF apagado nunca seria pedido de novo.';
+$string['problem_novalidation'] = 'A opção "Exigir validação" do campo CPF está desligada. O formulário aceitaria CPFs inválidos que a sincronização apagaria depois. Nada é sincronizado enquanto ela não for ligada.';
 $string['problem_nofield'] = 'Campo personalizado de perfil com nome breve "{$a}" não encontrado.';
 $string['problem_public'] = 'O campo CPF está visível para todos. Considere "Visível para o usuário", para que outros usuários não vejam o CPF na página de perfil.';
 $string['problem_required'] = 'O campo CPF não é obrigatório. O Moodle só pede o preenchimento de campos obrigatórios, então um CPF apagado não seria pedido de novo.';

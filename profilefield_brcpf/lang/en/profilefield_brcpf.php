@@ -22,9 +22,30 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['convert_confirm'] = 'Convert the field {$a} to CPF input? Only the type changes; the values users entered are kept.';
+$string['convert_cpffields'] = 'CPF input fields';
+$string['convert_done'] = 'The field {$a} is now a CPF input field.';
+$string['convert_intro'] = 'Moodle does not let you change the type of an existing profile field. Here an existing text field can be turned into a CPF input field: it keeps its name, short name, settings and the values users already entered, and CPF validation is turned on. It can be switched back to text later.';
+$string['convert_link'] = 'Convert a field to CPF input';
+$string['convert_notext'] = 'There are no text fields.';
+$string['convert_notice'] = 'CPF input: an existing text field can be converted to CPF input, or switched back.';
+$string['convert_simulate'] = 'Simulate the conversion';
+$string['convert_textfields'] = 'Text fields';
+$string['convert_title'] = 'Convert profile fields to CPF input';
+$string['converter_nobrcpf'] = 'There are no CPF input fields.';
+$string['converter_nofield'] = 'Profile field not found.';
+$string['converter_notbrcpf'] = 'Only CPF input fields can be switched back to text. This field is of type "{$a}".';
+$string['converter_nottext'] = 'Only text fields can be converted to CPF input. This field is of type "{$a}".';
 $string['cpfexists'] = 'CPF already exists';
 $string['invalidcpf'] = 'Invalid CPF';
 $string['pluginname'] = 'CPF input';
+$string['preview_duplicate'] = 'Repeated CPFs (same CPF as an older account)';
+$string['preview_empty'] = 'Empty values';
+$string['preview_heading'] = 'Simulation for the field {$a}';
+$string['preview_invalid'] = 'Invalid CPFs (the form will ask for a valid CPF the next time these users edit their profile)';
+$string['preview_nochange'] = 'Nothing has been changed. The conversion does not change the values users entered.';
+$string['preview_total'] = 'Users with a stored value';
+$string['preview_valid'] = 'Valid CPFs';
 $string['privacy:metadata'] = 'The CPF profile field stores CPF values in the Moodle user profile subsystem.';
 $string['privacy:metadata:cpf:data'] = 'The user\'s CPF value.';
 $string['privacy:metadata:cpf:dataformat'] = 'The format used to store the CPF value.';
@@ -32,3 +53,6 @@ $string['privacy:metadata:cpf:fieldid'] = 'The ID of the CPF profile field.';
 $string['privacy:metadata:cpf:tableexplanation'] = 'CPF values entered by users in this profile field.';
 $string['privacy:metadata:cpf:userid'] = 'The ID of the user whose CPF is stored.';
 $string['requirevalidation'] = 'Require CPF validation';
+$string['revert'] = 'Switch back to text';
+$string['revert_confirm'] = 'Switch the field {$a} back to a text field? The values are kept, but CPF validation and the mask stop working on this field.';
+$string['revert_done'] = 'The field {$a} is a text field again.';

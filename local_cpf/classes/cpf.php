@@ -37,19 +37,16 @@ class cpf {
     /**
      * Verifica se o CPF é válido.
      *
-     * Aceita só números ou o formato 000.000.000-00 (espaços nas pontas são ignorados).
-     * Qualquer outro caractere torna o valor inválido.
+     * Mesma regra do campo brcpf: tira tudo que não é número e exige
+     * exatamente 11 dígitos com os dígitos verificadores corretos.
+     * Assim a sincronização nunca discorda do formulário.
      *
      * @param string|null $value
      * @return bool
      */
     public static function is_valid(?string $value): bool {
-        $value = trim((string) $value);
-        if (!preg_match('/^(\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/', $value)) {
-            return false;
-        }
         $digits = self::digits($value);
-        if (preg_match('/^(\d)\1{10}$/', $digits)) {
+        if (strlen($digits) !== 11 || preg_match('/^(\d)\1{10}$/', $digits)) {
             return false;
         }
         foreach ([9, 10] as $position) {

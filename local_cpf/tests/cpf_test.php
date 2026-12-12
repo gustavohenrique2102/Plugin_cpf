@@ -37,6 +37,7 @@ final class cpf_test extends \basic_testcase {
             'com espaços nas pontas' => ['  529.982.247-25 ', '52998224725'],
             'dígito verificador zero' => ['111.444.777-35', '11144477735'],
             'começa com zero' => ['012.345.678-90', '01234567890'],
+            'outro separador (igual ao brcpf, que tira tudo que não é número)' => ['529/982/247-25', '52998224725'],
         ];
     }
 
@@ -54,7 +55,9 @@ final class cpf_test extends \basic_testcase {
             'zeros' => ['000.000.000-00'],
             'com letra' => ['529.982.247-2a'],
             'dígitos a mais' => ['529982247251'],
-            'separador estranho' => ['529/982/247-25'],
+            'só letras' => ['abc'],
+            'dez dígitos' => ['5299822472'],
+            '191 (não pode virar 00000000191)' => ['191'],
         ];
     }
 

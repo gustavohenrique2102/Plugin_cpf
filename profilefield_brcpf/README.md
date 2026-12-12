@@ -6,7 +6,7 @@ This is a CPF field to user profiles into moodle.
 
 Compatibility
 ---
-This plugin supports Moodle 4.5 through 5.2.
+This plugin supports Moodle 4.5 through 5.3.
 
 The Cadastro de Pessoas Físicas (CPF) – Portuguese for Natural Persons Register – is a number attributed by the Brazilian revenue agency (Receita Federal – Federal Revenue) to both Brazilians and resident aliens who pay taxes or take part, directly or indirectly, in activities that provide revenue for any of the dozens of different types of taxes existing in Brazil.
 
@@ -43,6 +43,42 @@ As usual:
 * Download the source code (zip or git clone)
 * Uncompress to user/profile/field/brcpf
 * Go to **Notifications**
+
+Converting an existing text field (no new field, no migration)
+---
+
+Moodle does not let you change the type of an existing profile field. If your
+site already stores CPFs in a **text** field, you can turn that same field
+into a CPF input field: it keeps its id, short name, name, category, settings
+and the values users already entered. Only the type changes, and CPF
+validation is turned on.
+
+1. Go to **Site admin > Users > User profile fields** and follow the link
+   **Convert a field to CPF input** at the bottom of the page
+   (or open `user/profile/field/brcpf/convert.php`).
+2. Click **Simulate the conversion** next to the field. Nothing is changed:
+   the page counts valid, invalid, repeated (same CPF as an older account)
+   and empty values.
+3. Confirm to convert.
+
+Stored values are not changed. An invalid value stays stored until the user
+edits the profile, when the form asks for a valid CPF. To switch back, use
+**Switch back to text** on the same page: the original text settings are
+restored (with a maximum length of at least 14).
+
+The same from the command line (without `--execute` nothing is written):
+```
+php user/profile/field/brcpf/cli/convert_field.php --field=cpf
+php user/profile/field/brcpf/cli/convert_field.php --field=cpf --execute
+php user/profile/field/brcpf/cli/convert_field.php --field=cpf --to=text --execute
+```
+
+**Em português:** o Moodle não deixa trocar o tipo de um campo que já existe.
+Se o seu site já guarda o CPF num campo de **texto**, em **Administração do
+site > Usuários > Campos de perfil do usuário** use o link **Converter um
+campo para CPF input**, clique em **Simular a conversão** e confirme. O campo
+mantém nome, nome breve, configurações e os valores já digitados; só o tipo
+muda. Dá para voltar para texto na mesma página.
 
 Migrating data from an old CPF field
 ---

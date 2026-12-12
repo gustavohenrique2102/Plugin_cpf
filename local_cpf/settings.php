@@ -37,6 +37,13 @@ if ($hassiteconfig) {
         $settings->add(new admin_setting_heading('local_cpf/fieldstatus', get_string('fieldstatus', 'local_cpf'), $status));
     }
 
+    $settings->add(new admin_setting_configcheckbox(
+        'local_cpf/enabled',
+        get_string('enabled', 'local_cpf'),
+        get_string('enabled_desc', 'local_cpf'),
+        0
+    ));
+
     $settings->add(new admin_setting_configtext(
         'local_cpf/fieldshortname',
         get_string('fieldshortname', 'local_cpf'),
