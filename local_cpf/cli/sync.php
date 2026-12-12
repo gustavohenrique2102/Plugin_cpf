@@ -1,0 +1,87 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Confere o CPF de todos os usuários pela linha de comando.
+ *
+ * Por padrão só simula (não grava nada) e lista o que seria feito.
+ *
+ * @package    local_cpf
+ * @copyright  2026 Escola Superior
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+define('CLI_SCRIPT', true);
+
+require(__DIR__ . '/../../../config.php');
+require_once($CFG->libdir . '/clilib.php');
+
+[$options, $unrecognised] = cli_get_params(
+    ['execute' => false, 'all' => false, 'help' => false],
+    ['e' => 'execute', 'a' => 'all', 'h' => 'help']
+);
+
+if ($unrecognised) {
+    cli_error(get_string('cliunknowoption', 'admin', implode(PHP_EOL . '  ', $unrecognised)));
+}
+
+if ($options['help']) {
+    echo "Confere o CPF de todos os usuários e sincroniza com o idnumber.
+
+Sem opções, só SIMULA e lista os usuários que seriam alterados.
+
+Opções:
+  -e, --execute   Grava as alterações de verdade.
+  -a, --all       Lista também os usuários que não precisam de alteração.
+  -h, --help      Mostra esta ajuda.
+
+Exemplos:
+  php local/cpf/cli/sync.php
+  php local/cpf/cli/sync.php --execute
+";
+    exit(0);
+}
+
+$dryrun = !$options['execute'];
+$field = \local_cpf\sync::get_field();
+if (!$field) {
+    cli_error('Campo personalizado de CPF não encontrado. Confira a configuração local_cpf | fieldshortname.');
+}
+
+foreach (\local_cpf\fieldcheck::problems() as $problem) {
+    cli_problem('ATENÇÃO: ' . $problem);
+}
+
+cli_writeln($dryrun ? '*** SIMULAÇÃO: nada será gravado (use --execute para gravar) ***' : '*** GRAVANDO ALTERAÇÕES ***');
+cli_writeln('userid;username;cpf_atual;resultado');
+
+$report = function (int $userid, string $status) use ($DB, $field, $options): void {
+    if (!$options['all'] && $status === \local_cpf\sync::STATUS_UNCHANGED) {
+        return;
+    }
+    $username = $DB->get_field('user', 'username', ['id' => $userid]);
+    $cpf = $DB->get_field('user_info_data', 'data', ['userid' => $userid, 'fieldid' => $field->id]);
+    cli_writeln(implode(';', [$userid, $username, $cpf === false ? '(apagado)' : $cpf, $status]));
+};
+
+// Na simulação o CPF é lido antes de qualquer alteração; ao gravar, o valor mostrado já é o novo.
+$counts = \local_cpf\sync::process_all($dryrun, $report);
+
+cli_writeln('');
+cli_writeln('Resumo:');
+foreach ($counts as $status => $count) {
+    cli_writeln("  {$status}: {$count}");
+}

@@ -1,0 +1,66 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_cpf;
+
+/**
+ * Testes da conferência da configuração do campo CPF.
+ *
+ * @package    local_cpf
+ * @copyright  2026 Escola Superior
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(fieldcheck::class)]
+final class fieldcheck_test extends \advanced_testcase {
+    /**
+     * Cria o campo CPF com as opções informadas.
+     *
+     * @param array $options
+     */
+    private function create_field(array $options): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/user/profile/lib.php');
+        $this->resetAfterTest();
+        $this->getDataGenerator()->create_custom_profile_field(array_merge([
+            'datatype' => 'text', 'shortname' => 'cpf', 'name' => 'CPF',
+            'required' => 1, 'locked' => 0, 'visible' => PROFILE_VISIBLE_ALL, 'param2' => 14,
+        ], $options));
+    }
+
+    public function test_well_configured_field_has_no_problems(): void {
+        $this->create_field([]);
+
+        $this->assertSame([], fieldcheck::problems());
+    }
+
+    public function test_short_maxlength_is_reported(): void {
+        $this->create_field(['param2' => 11]);
+
+        $this->assertSame(['maxlength'], array_keys(fieldcheck::problems()));
+    }
+
+    public function test_optional_locked_or_hidden_field_is_reported(): void {
+        $this->create_field(['required' => 0, 'locked' => 1, 'visible' => PROFILE_VISIBLE_NONE]);
+
+        $this->assertEqualsCanonicalizing(['required', 'locked', 'visible'], array_keys(fieldcheck::problems()));
+    }
+
+    public function test_missing_field_is_reported(): void {
+        $this->resetAfterTest();
+
+        $this->assertSame(['nofield'], array_keys(fieldcheck::problems()));
+    }
+}

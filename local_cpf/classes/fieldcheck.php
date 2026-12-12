@@ -1,0 +1,66 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_cpf;
+
+/**
+ * Confere se o campo personalizado de CPF está configurado de forma que o plugin funcione.
+ *
+ * @package    local_cpf
+ * @copyright  2026 Escola Superior
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class fieldcheck {
+    /** @var int Tamanho de 000.000.000-00. */
+    public const MIN_MAXLENGTH = 14;
+
+    /**
+     * Lista os problemas de configuração do campo CPF.
+     *
+     * @return array [código => mensagem]; vazio se estiver tudo certo.
+     */
+    public static function problems(): array {
+        global $CFG;
+        require_once($CFG->dirroot . '/user/profile/lib.php');
+
+        $field = sync::get_field();
+        if (!$field) {
+            return ['nofield' => get_string(
+                'problem_nofield',
+                'local_cpf',
+                get_config('local_cpf', 'fieldshortname') ?: 'cpf'
+            )];
+        }
+        $problems = [];
+        if ($field->datatype === 'text' && (int) $field->param2 < self::MIN_MAXLENGTH) {
+            $problems['maxlength'] = get_string(
+                'problem_maxlength',
+                'local_cpf',
+                ['current' => (int) $field->param2, 'min' => self::MIN_MAXLENGTH]
+            );
+        }
+        if (empty($field->required)) {
+            $problems['required'] = get_string('problem_required', 'local_cpf');
+        }
+        if (!empty($field->locked)) {
+            $problems['locked'] = get_string('problem_locked', 'local_cpf');
+        }
+        if ((int) $field->visible === (int) PROFILE_VISIBLE_NONE) {
+            $problems['visible'] = get_string('problem_visible', 'local_cpf');
+        }
+        return $problems;
+    }
+}
