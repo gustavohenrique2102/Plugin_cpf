@@ -7,6 +7,8 @@
   travel in a URL.
 - The "Switch back to text" confirmation says that values changed or deleted
   by other plugins after the conversion are not brought back.
+- The simulation counts every account that shares a CPF with another account
+  as repeated (before, the oldest account was counted as valid).
 
 ## [2.2.0] - 2026-12-12
 ### Added

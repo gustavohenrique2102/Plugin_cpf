@@ -198,29 +198,45 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame('52998224725', $this->get_cpf($user->id));
     }
 
-    public function test_oldest_account_keeps_duplicated_cpf(): void {
-        $oldest = $this->create_plain_user();
-        $newer = $this->create_plain_user(['idnumber' => '11144477735']);
-        $this->set_cpf_raw($oldest->id, '111.444.777-35');
-        $this->set_cpf_raw($newer->id, '11144477735');
+    public function test_duplicated_cpf_is_cleared_from_every_account(): void {
+        $first = $this->create_plain_user(['idnumber' => '11144477735']);
+        $second = $this->create_plain_user();
+        $third = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, '111.444.777-35');
+        $this->set_cpf_raw($second->id, '11144477735');
+        $this->set_cpf_raw($third->id, '11144477735');
 
-        // Mesmo que a conta mais nova seja processada primeiro e já tenha o idnumber.
-        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($newer->id));
-        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($oldest->id));
+        // Basta processar uma das contas: todas com o mesmo CPF são apagadas.
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($second->id));
 
-        $this->assertSame('111.444.777-35', $this->get_cpf($oldest->id));
-        $this->assertSame('11144477735', $this->get_idnumber($oldest->id));
-        $this->assertNull($this->get_cpf($newer->id));
-        $this->assertSame('', $this->get_idnumber($newer->id));
+        foreach ([$first, $second, $third] as $user) {
+            $this->assertNull($this->get_cpf($user->id));
+            $this->assertSame('', $this->get_idnumber($user->id));
+            $this->assertFalse(profile_has_required_custom_fields_set($user->id));
+        }
     }
 
     public function test_cpf_with_extra_characters_counts_as_duplicate(): void {
-        $oldest = $this->create_plain_user();
-        $newer = $this->create_plain_user();
-        $this->set_cpf_raw($oldest->id, ' 529 982 247 25 ');
-        $this->set_cpf_raw($newer->id, '52998224725');
+        $first = $this->create_plain_user();
+        $second = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, ' 529 982 247 25 ');
+        $this->set_cpf_raw($second->id, '52998224725');
 
-        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($newer->id));
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($second->id));
+
+        $this->assertNull($this->get_cpf($first->id));
+    }
+
+    public function test_other_accounts_cpf_is_not_cleared_in_dry_run(): void {
+        $first = $this->create_plain_user();
+        $second = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, '52998224725');
+        $this->set_cpf_raw($second->id, '52998224725');
+
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, sync::process_user($second->id, true));
+
+        $this->assertSame('52998224725', $this->get_cpf($first->id));
+        $this->assertSame('52998224725', $this->get_cpf($second->id));
     }
 
     public function test_cpf_of_deleted_user_is_not_a_duplicate(): void {
@@ -244,10 +260,9 @@ final class sync_test extends \advanced_testcase {
 
         $counts = sync::process_all();
 
-        $this->assertSame(1, $counts[sync::STATUS_SYNCED]);
-        $this->assertSame(1, $counts[sync::STATUS_CLEARED_DUPLICATE]);
-        $this->assertSame(1, $counts[sync::STATUS_IDNUMBER_CLEARED]);
-        $this->assertSame('11144477735', $this->get_idnumber($first->id));
+        $this->assertSame([sync::STATUS_CLEARED_DUPLICATE => 2, sync::STATUS_IDNUMBER_CLEARED => 1], $counts);
+        $this->assertNull($this->get_cpf($first->id));
+        $this->assertSame('', $this->get_idnumber($first->id));
         $this->assertNull($this->get_cpf($second->id));
         $this->assertSame('', $this->get_idnumber($nocpf->id));
     }
@@ -280,7 +295,8 @@ final class sync_test extends \advanced_testcase {
 
         $this->assertSame($executed, $simulated);
         $this->assertSame($real, $dryrun);
-        $this->assertSame(sync::STATUS_SYNCED, $executed[$b->id]);
+        $this->assertSame(sync::STATUS_SYNCED, $executed[$a->id]);
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, $executed[$b->id]);
         $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, $executed[$c->id]);
         $this->assertSame(sync::STATUS_CLEARED_INVALID, $executed[$d->id]);
     }
@@ -308,10 +324,10 @@ final class sync_test extends \advanced_testcase {
     }
 
     public function test_cleared_cpf_is_logged_with_reason_and_without_cpf(): void {
-        $owner = $this->create_plain_user();
+        $other = $this->create_plain_user();
         $invalid = $this->create_plain_user();
         $duplicate = $this->create_plain_user();
-        $this->set_cpf_raw($owner->id, '52998224725');
+        $this->set_cpf_raw($other->id, '52998224725');
         $this->set_cpf_raw($invalid->id, '529.982.247');
         $this->set_cpf_raw($duplicate->id, '52998224725');
         $sink = $this->redirectEvents();
@@ -324,10 +340,16 @@ final class sync_test extends \advanced_testcase {
             $sink->get_events(),
             fn($e) => $e instanceof \local_cpf\event\cpf_cleared
         ));
-        $this->assertCount(2, $events);
+        // Um evento para o inválido e um para cada conta com o CPF repetido.
+        $this->assertCount(3, $events);
         $this->assertSame((int) $invalid->id, (int) $events[0]->relateduserid);
         $this->assertSame('invalid', $events[0]->other['reason']);
         $this->assertSame('duplicate', $events[1]->other['reason']);
+        $this->assertSame('duplicate', $events[2]->other['reason']);
+        $this->assertEqualsCanonicalizing(
+            [(int) $duplicate->id, (int) $other->id],
+            [(int) $events[1]->relateduserid, (int) $events[2]->relateduserid]
+        );
         $this->assertStringNotContainsString('529', json_encode($events[0]->get_data()));
         $this->assertStringNotContainsString('529', $events[0]->get_description());
     }
@@ -492,21 +514,20 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame('', $this->get_idnumber($user->id));
     }
 
-    public function test_process_all_finds_owner_without_one_query_per_user(): void {
+    public function test_process_all_finds_duplicates_without_one_query_per_user(): void {
         global $DB;
         $users = [];
         for ($i = 0; $i < 20; $i++) {
             $users[$i] = $this->create_plain_user();
-            $this->set_cpf_raw($users[$i]->id, $i < 10 ? '52998224725' : '111.444.777-35');
+            $this->set_cpf_raw($users[$i]->id, $i < 2 ? '52998224725' : cpf_test::valid_cpf_for($i));
         }
         $reads = $DB->perf_get_reads();
 
         $counts = sync::process_all(true);
 
-        $this->assertSame(2, $counts[sync::STATUS_SYNCED]);
-        $this->assertSame(18, $counts[sync::STATUS_CLEARED_DUPLICATE]);
-        // Duas leituras por usuário (usuário e CPF) mais algumas fixas; a versão que
-        // consultava o dono uma vez por usuário fazia três por usuário.
+        $this->assertSame([sync::STATUS_CLEARED_DUPLICATE => 2, sync::STATUS_SYNCED => 18], $counts);
+        // Duas leituras por usuário (usuário e CPF) mais algumas fixas; consultar as
+        // outras contas uma vez por usuário daria três por usuário.
         $this->assertLessThanOrEqual(2 * 20 + 15, $DB->perf_get_reads() - $reads);
     }
 }

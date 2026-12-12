@@ -47,7 +47,7 @@ Os web services e as integrações não pesquisam por campos personalizados de p
 | **O `idnumber` é espelho do campo CPF** | Definido pelo responsável: CPF alterado, `idnumber` muda; CPF apagado (ou vazio, inválido, repetido), `idnumber` vazio. Ele não tem vida própria. |
 | **Nenhuma conferência no `idnumber`; toda conferência no campo CPF** | Definido pelo responsável. Resolve o item 10 da auditoria 2 (formulário e sincronização olhavam lugares diferentes). |
 | "Válido" no `local_cpf` = mesma regra do brcpf (tira o que não é número, 11 dígitos, dígitos verificadores) | O formulário e o espelho nunca discordam. |
-| CPF repetido (dados antigos): **a conta mais antiga fica** com o CPF | Decide só pelo campo, sem depender da ordem: a simulação dá o mesmo resultado da execução (itens 7 e 8 da auditoria 2). Custo aceito: se a conta mais antiga digitou errado, o titular verdadeiro perde o CPF e precisa pedir correção. |
+| CPF repetido: **apagado de todas as contas** que o têm (CPF e `idnumber`); cada pessoa digita de novo | Decisão do responsável depois da auditoria 3 (item 2): nenhuma regra automática prova a titularidade, então ninguém fica com o CPF. Decide só pelo campo, sem depender da ordem, então a simulação dá o mesmo resultado da execução. Custo aceito: uma conta criada por web service com o CPF de outra pessoa apaga também o da conta verdadeira. |
 | **Converter o campo existente**, sem criar campo novo | Pedido do responsável: um campo novo conflitaria com o atual. O Moodle não deixa trocar o tipo pela tela, então o brcpf ganhou uma página e um comando de conversão (com simulação e volta para texto). |
 | A conversão fica **dentro do brcpf** | Pedido do responsável: é função do tipo de campo e serve a qualquer site que já tem um campo de CPF. Vai para o autor como parte 2, separada das correções. |
 | A conversão não altera os valores | Só a definição do campo muda; é totalmente reversível. Os inválidos são tratados pelo `local_cpf`, com simulação antes. |
@@ -103,7 +103,7 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 | 5 | Método `edit_field_set_data` morto | Removido (parte 1) |
 | 6 | `idnumber` desatualizado quando o CPF é apagado | Corrigido: o `idnumber` é espelho e fica vazio |
 | 7 | Simulação diverge quando um número é liberado | Corrigido: a decisão depende só do campo; testado (mesmo resultado na simulação e na execução) |
-| 8 | Conferências separadas / `idnumber` repetido | Corrigido: conferência só no campo, conta mais antiga fica |
+| 8 | Conferências separadas / `idnumber` repetido | Corrigido: conferência só no campo; CPF repetido é apagado de todas as contas |
 | 9 | Conferência do campo incompleta e dependência | Validação desligada agora bloqueia; dependência exige a versão corrigida do brcpf (`2026121201`) |
 | 10 | Formulário e sincronização conferem lugares diferentes | Corrigido: mesma regra e mesmo lugar (o campo) |
 | 11 | Exposição | Repete itens da auditoria 1 |
@@ -115,7 +115,7 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 | # | Item | Situação |
 |---|---|---|
 | 1 | Edição concorrente: CPF corrigido podia ser apagado; campo e `idnumber` em gravações separadas | Corrigido: a limpeza confere se o CPF ainda é o mesmo e grava campo e `idnumber` na mesma transação. Gravidade avaliada como média (janela de milissegundos; corrige sozinho no próximo evento) |
-| 2 | A conta mais antiga não prova titularidade | Verdade e já sabido. Explicado no README. **Pendente: decisão do responsável** (manter, ou não apagar repetidos automaticamente) |
+| 2 | A conta mais antiga não prova titularidade | Verdade. **Decisão do responsável:** CPF repetido é apagado de todas as contas e cada pessoa digita de novo. A simulação da conversão também conta todas essas contas |
 | 3 | Linha de comando mostra o CPF completo | Corrigido: CPF mascarado (`***.982.247-**`) por padrão; `--show-cpf` para ver completo. Os comandos antigos de migração do brcpf continuam no pacote, com aviso para não usar |
 | 4 | "Voltar para texto" não desfaz o que o espelho apagou | Corrigido na documentação e na mensagem de confirmação |
 | 5 | Alcances diferentes com mais de um campo CPF input | Aviso novo na conferência quando há mais de um campo desse tipo (o responsável usa um só) |
@@ -126,10 +126,10 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 
 ## 8. O que foi feito
 
-- [x] `local_cpf` 0.3.1: espelho do campo no `idnumber`, conferência só no campo, conta mais antiga fica, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
+- [x] `local_cpf` 0.3.2: espelho do campo no `idnumber`, conferência só no campo, CPF repetido apagado de todas as contas, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
 - [x] `profilefield_brcpf` 2.2.1: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
 - [x] Script do WhatsApp com +55, cursor, `/user/edit.php` e Cancelar (5 cenários testados no navegador)
-- [x] 64 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
+- [x] 66 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
 - [x] **23 cenários no navegador, no 5.0 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
 - [x] Padrão de código do Moodle (phpcs `moodle-extra`) sem pendências nos arquivos nossos
 - [x] Material para o autor do brcpf em duas partes, com os patches verificados sobre o código original
@@ -138,7 +138,6 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 
 **Decisões do responsável:**
 - [ ] Item 2 da auditoria 1: sincronizar só depois da confirmação do e-mail?
-- [ ] Item 2 da auditoria 3: CPF repetido em dados antigos — manter "a conta mais antiga fica" ou não apagar automaticamente?
 - [ ] Informar a versão do Moodle de produção.
 
 **No site de produção (com o responsável):**

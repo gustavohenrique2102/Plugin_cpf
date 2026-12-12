@@ -57,8 +57,8 @@ class converter {
     /**
      * Counts what is stored in a field, as the CPF input field will see it.
      *
-     * Nothing is changed. A CPF that is also stored for an older account
-     * (lower user id) is counted as duplicate; the oldest one as valid.
+     * Nothing is changed. Every account whose CPF is also stored for another
+     * account is counted as duplicate (the form will not accept it for any of them).
      *
      * @param int $fieldid
      * @return array Keys total, empty, valid, invalid, duplicate.
@@ -67,12 +67,11 @@ class converter {
         global $DB;
         self::get_field($fieldid);
         $counts = ['total' => 0, 'empty' => 0, 'valid' => 0, 'invalid' => 0, 'duplicate' => 0];
-        $seen = [];
+        $accounts = [];
         $sql = "SELECT d.userid, d.data
                   FROM {user_info_data} d
                   JOIN {user} u ON u.id = d.userid AND u.deleted = 0
-                 WHERE d.fieldid = :fieldid
-              ORDER BY d.userid";
+                 WHERE d.fieldid = :fieldid";
         $rs = $DB->get_recordset_sql($sql, ['fieldid' => $fieldid]);
         foreach ($rs as $record) {
             $counts['total']++;
@@ -81,14 +80,14 @@ class converter {
                 $counts['empty']++;
             } else if (!cpf::is_valid($digits)) {
                 $counts['invalid']++;
-            } else if (isset($seen[$digits])) {
-                $counts['duplicate']++;
             } else {
-                $seen[$digits] = true;
-                $counts['valid']++;
+                $accounts[$digits] = ($accounts[$digits] ?? 0) + 1;
             }
         }
         $rs->close();
+        foreach ($accounts as $number) {
+            $counts[$number > 1 ? 'duplicate' : 'valid'] += $number;
+        }
         return $counts;
     }
 

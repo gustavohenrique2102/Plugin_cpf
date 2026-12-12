@@ -159,9 +159,10 @@ final class converter_test extends \advanced_testcase {
         $preview = converter::preview($this->field->id);
 
         $this->assertSame(5, $preview['total']);
-        $this->assertSame(2, $preview['valid']);
+        // Every account that shares a CPF with another one counts as repeated.
+        $this->assertSame(1, $preview['valid']);
         $this->assertSame(1, $preview['invalid']);
-        $this->assertSame(1, $preview['duplicate']);
+        $this->assertSame(2, $preview['duplicate']);
         $this->assertSame(1, $preview['empty']);
         $this->assertSame('text', $this->reload()->datatype);
         $this->assertSame(5, $DB->count_records('user_info_data', ['fieldid' => $this->field->id]));

@@ -1,7 +1,7 @@
 diff -ruN a/CHANGES.md b/CHANGES.md
 --- a/CHANGES.md
 +++ b/CHANGES.md
-@@ -1,5 +1,30 @@
+@@ -1,5 +1,32 @@
  # Changelog
  
 +## [2.2.1] - 2026-12-12
@@ -11,6 +11,8 @@ diff -ruN a/CHANGES.md b/CHANGES.md
 +  travel in a URL.
 +- The "Switch back to text" confirmation says that values changed or deleted
 +  by other plugins after the conversion are not brought back.
++- The simulation counts every account that shares a CPF with another account
++  as repeated (before, the oldest account was counted as valid).
 +
 +## [2.2.0] - 2026-12-12
 +### Added
@@ -61,8 +63,8 @@ diff -ruN a/README.md b/README.md
 +   **Convert a field to CPF input** at the bottom of the page
 +   (or open `user/profile/field/brcpf/convert.php`).
 +2. Click **Simulate the conversion** next to the field. Nothing is changed:
-+   the page counts valid, invalid, repeated (same CPF as an older account)
-+   and empty values.
++   the page counts valid, invalid, repeated (same CPF in more than one
++   account) and empty values.
 +3. Confirm to convert.
 +
 +Stored values are not changed. An invalid value stays stored until the user
@@ -90,7 +92,7 @@ diff -ruN a/README.md b/README.md
 diff -ruN a/classes/converter.php b/classes/converter.php
 --- a/classes/converter.php
 +++ b/classes/converter.php
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,171 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
 +//
@@ -150,8 +152,8 @@ diff -ruN a/classes/converter.php b/classes/converter.php
 +    /**
 +     * Counts what is stored in a field, as the CPF input field will see it.
 +     *
-+     * Nothing is changed. A CPF that is also stored for an older account
-+     * (lower user id) is counted as duplicate; the oldest one as valid.
++     * Nothing is changed. Every account whose CPF is also stored for another
++     * account is counted as duplicate (the form will not accept it for any of them).
 +     *
 +     * @param int $fieldid
 +     * @return array Keys total, empty, valid, invalid, duplicate.
@@ -160,12 +162,11 @@ diff -ruN a/classes/converter.php b/classes/converter.php
 +        global $DB;
 +        self::get_field($fieldid);
 +        $counts = ['total' => 0, 'empty' => 0, 'valid' => 0, 'invalid' => 0, 'duplicate' => 0];
-+        $seen = [];
++        $accounts = [];
 +        $sql = "SELECT d.userid, d.data
 +                  FROM {user_info_data} d
 +                  JOIN {user} u ON u.id = d.userid AND u.deleted = 0
-+                 WHERE d.fieldid = :fieldid
-+              ORDER BY d.userid";
++                 WHERE d.fieldid = :fieldid";
 +        $rs = $DB->get_recordset_sql($sql, ['fieldid' => $fieldid]);
 +        foreach ($rs as $record) {
 +            $counts['total']++;
@@ -174,14 +175,14 @@ diff -ruN a/classes/converter.php b/classes/converter.php
 +                $counts['empty']++;
 +            } else if (!cpf::is_valid($digits)) {
 +                $counts['invalid']++;
-+            } else if (isset($seen[$digits])) {
-+                $counts['duplicate']++;
 +            } else {
-+                $seen[$digits] = true;
-+                $counts['valid']++;
++                $accounts[$digits] = ($accounts[$digits] ?? 0) + 1;
 +            }
 +        }
 +        $rs->close();
++        foreach ($accounts as $number) {
++            $counts[$number > 1 ? 'duplicate' : 'valid'] += $number;
++        }
 +        return $counts;
 +    }
 +
@@ -635,7 +636,7 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
  $string['cpfexists'] = 'CPF already exists';
  $string['invalidcpf'] = 'Invalid CPF';
  $string['pluginname'] = 'CPF input';
-+$string['preview_duplicate'] = 'Repeated CPFs (same CPF as an older account)';
++$string['preview_duplicate'] = 'Repeated CPFs (accounts whose CPF is also stored for another account)';
 +$string['preview_empty'] = 'Empty values';
 +$string['preview_heading'] = 'Simulation for the field {$a}';
 +$string['preview_invalid'] = 'Invalid CPFs (the form will ask for a valid CPF the next time these users edit their profile)';
@@ -676,7 +677,7 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
  $string['cpfexists'] = 'CPF já existe';
  $string['invalidcpf'] = 'CPF inválido';
  $string['pluginname'] = 'Campo de CPF';
-+$string['preview_duplicate'] = 'CPFs repetidos (mesmo CPF de uma conta mais antiga)';
++$string['preview_duplicate'] = 'CPFs repetidos (contas cujo CPF também está em outra conta)';
 +$string['preview_empty'] = 'Valores vazios';
 +$string['preview_heading'] = 'Simulação para o campo {$a}';
 +$string['preview_invalid'] = 'CPFs inválidos (o formulário vai pedir um CPF válido quando esses usuários editarem o perfil)';
@@ -696,7 +697,7 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
 diff -ruN a/tests/converter_test.php b/tests/converter_test.php
 --- a/tests/converter_test.php
 +++ b/tests/converter_test.php
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,190 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
 +//
@@ -858,9 +859,10 @@ diff -ruN a/tests/converter_test.php b/tests/converter_test.php
 +        $preview = converter::preview($this->field->id);
 +
 +        $this->assertSame(5, $preview['total']);
-+        $this->assertSame(2, $preview['valid']);
++        // Every account that shares a CPF with another one counts as repeated.
++        $this->assertSame(1, $preview['valid']);
 +        $this->assertSame(1, $preview['invalid']);
-+        $this->assertSame(1, $preview['duplicate']);
++        $this->assertSame(2, $preview['duplicate']);
 +        $this->assertSame(1, $preview['empty']);
 +        $this->assertSame('text', $this->reload()->datatype);
 +        $this->assertSame(5, $DB->count_records('user_info_data', ['fieldid' => $this->field->id]));

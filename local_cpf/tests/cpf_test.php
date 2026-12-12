@@ -94,6 +94,29 @@ final class cpf_test extends \basic_testcase {
         $this->assertSame('(0 dígitos)', cpf::mask('abc'));
     }
 
+    /**
+     * Gera um CPF válido diferente para cada número (para os testes).
+     *
+     * @param int $seed
+     * @return string
+     */
+    public static function valid_cpf_for(int $seed): string {
+        $digits = str_pad((string) (100000000 + $seed * 7919), 9, '0', STR_PAD_LEFT);
+        foreach ([9, 10] as $position) {
+            $sum = 0;
+            for ($i = 0; $i < $position; $i++) {
+                $sum += (int) $digits[$i] * ($position + 1 - $i);
+            }
+            $digits .= (string) (($sum * 10) % 11 % 10);
+        }
+        return $digits;
+    }
+
+    public function test_generated_cpfs_are_valid(): void {
+        $this->assertTrue(cpf::is_valid(self::valid_cpf_for(3)));
+        $this->assertNotSame(self::valid_cpf_for(3), self::valid_cpf_for(4));
+    }
+
     public function test_format_applies_mask(): void {
         $this->assertSame('529.982.247-25', cpf::format('52998224725'));
         $this->assertSame('529.982.247-25', cpf::format('529.982.247-25'));

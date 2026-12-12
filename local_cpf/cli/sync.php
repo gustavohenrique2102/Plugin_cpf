@@ -42,8 +42,9 @@ if ($options['help']) {
     echo "Confere o CPF de todos os usuários e sincroniza com o idnumber.
 
 O idnumber vira um espelho do campo CPF: CPF válido vai para o idnumber
-(só números); CPF vazio, inválido ou repetido (de uma conta mais antiga)
-deixa o idnumber vazio. CPF inválido ou repetido também é apagado do campo.
+(só números); CPF vazio, inválido ou repetido (em mais de uma conta)
+deixa o idnumber vazio. CPF inválido ou repetido também é apagado do campo
+(o repetido, de todas as contas que o têm).
 
 Sem opções, só SIMULA e lista os usuários que seriam alterados.
 

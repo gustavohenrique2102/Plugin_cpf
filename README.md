@@ -21,15 +21,17 @@ O `idnumber` não tem vida própria: ele só repete o campo CPF.
 | Alterado para outro CPF válido | Troca para o novo | Não muda |
 | Vazio | Vazio | (vazio) |
 | Inválido (dado antigo cortado, por exemplo) | Vazio | **Apagado.** No próximo acesso, o Moodle obriga o usuário a preencher de novo. |
-| Igual ao de uma conta **mais antiga** (só acontece com dados de antes da conversão) | Vazio | **Apagado** nesta conta. A conta mais antiga fica com o CPF. |
+| Repetido em mais de uma conta (dados de antes da conversão, ou gravados fora do formulário) | Vazio, em **todas** essas contas | **Apagado em todas** essas contas. Cada pessoa digita o CPF correto no próximo acesso. |
 
 - "Válido" segue exatamente a regra do campo "CPF input": tira tudo que não é número e exige 11
   dígitos com os dígitos verificadores corretos.
 - "Repetido" compara só o campo CPF (só os números), nunca o `idnumber`.
-- **A regra da conta mais antiga não prova quem é o titular.** Ela só garante um resultado
-  previsível quando dados antigos têm o mesmo CPF em duas contas. Se a conta mais antiga tiver
-  digitado errado, o titular verdadeiro perde o CPF e precisa corrigir pelo atendimento. Rode a
-  simulação antes: ela lista cada caso (`cleared_duplicate`).
+- **CPF repetido: ninguém fica com ele.** Nenhuma regra automática consegue saber quem é o
+  titular, então o CPF é apagado de todas as contas que o têm. Quando cada pessoa digitar de
+  novo, o formulário só aceita o CPF para a primeira; se a outra for a dona verdadeira, ela recebe
+  "CPF já cadastrado" e procura o atendimento. A simulação lista cada caso (`cleared_duplicate`).
+- Cuidado com integrações: uma conta criada por web service com o CPF de outra pessoa (o web
+  service não passa pelo formulário) faz o CPF da conta verdadeira ser apagado também.
 - Gravações concorrentes: se o usuário corrigir o CPF enquanto o plugin processa, o CPF corrigido
   não é apagado; o campo e o `idnumber` são apagados juntos, numa transação.
 - **Quando roda:** no cadastro, na edição do perfil, no login e numa tarefa agendada diária (3h17),
@@ -106,7 +108,7 @@ mascarado (`***.982.247-**`); use `--show-cpf` para vê-lo completo.
 | `unchanged` | Já estava certo. Só aparece com `--all`. |
 | `idnumber_cleared` | Sem CPF: o `idnumber` que havia é apagado. |
 | `cleared_invalid` | CPF inválido: apagado do campo e do `idnumber`. |
-| `cleared_duplicate` | Mesmo CPF de uma conta mais antiga: apagado do campo e do `idnumber`. |
+| `cleared_duplicate` | CPF repetido em outra conta: apagado do campo e do `idnumber` de todas elas. |
 
 A simulação dá exatamente o mesmo resultado da execução.
 

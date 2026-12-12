@@ -57,8 +57,8 @@ validation is turned on.
    **Convert a field to CPF input** at the bottom of the page
    (or open `user/profile/field/brcpf/convert.php`).
 2. Click **Simulate the conversion** next to the field. Nothing is changed:
-   the page counts valid, invalid, repeated (same CPF as an older account)
-   and empty values.
+   the page counts valid, invalid, repeated (same CPF in more than one
+   account) and empty values.
 3. Confirm to convert.
 
 Stored values are not changed. An invalid value stays stored until the user
