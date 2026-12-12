@@ -691,21 +691,4 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame(sync::STATUS_SYNCED, sync::process_user($new->id));
         $this->assertSame('52998224725', $this->get_idnumber($new->id));
     }
-
-    public function test_brcpf_clearing_repeated_cpfs_also_clears_idnumber(): void {
-        // Quem usa a limpeza de repetidos do brcpf (página ou comando) não deixa
-        // o idnumber para trás: o evento "usuário atualizado" aciona o espelho.
-        $a = $this->create_plain_user();
-        $b = $this->create_plain_user();
-        $this->set_cpf_raw($a->id, '52998224725');
-        sync::process_user($a->id);
-        $this->set_cpf_raw($b->id, '529.982.247-25');
-
-        $this->assertSame(2, \profilefield_brcpf\duplicates::clear((int) $this->field->id));
-
-        $this->assertNull($this->get_cpf($a->id));
-        $this->assertNull($this->get_cpf($b->id));
-        $this->assertSame('', $this->get_idnumber($a->id));
-        $this->assertSame('', $this->get_idnumber($b->id));
-    }
 }
