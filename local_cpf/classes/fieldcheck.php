@@ -17,15 +17,18 @@
 namespace local_cpf;
 
 /**
- * Confere se o campo personalizado de CPF está configurado de forma que o plugin funcione.
+ * Confere se o campo de perfil de CPF está configurado de forma que o plugin funcione.
  *
  * @package    local_cpf
  * @copyright  2026 Escola Superior
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class fieldcheck {
-    /** @var int Tamanho de 000.000.000-00. */
-    public const MIN_MAXLENGTH = 14;
+    /** @var string Tipo de campo exigido (plugin profilefield_brcpf). */
+    public const DATATYPE = 'brcpf';
+
+    /** @var string[] Problemas que impedem a sincronização. */
+    private const BLOCKING = ['nofield', 'datatype'];
 
     /**
      * Lista os problemas de configuração do campo CPF.
@@ -45,12 +48,8 @@ class fieldcheck {
             )];
         }
         $problems = [];
-        if ($field->datatype === 'text' && (int) $field->param2 < self::MIN_MAXLENGTH) {
-            $problems['maxlength'] = get_string(
-                'problem_maxlength',
-                'local_cpf',
-                ['current' => (int) $field->param2, 'min' => self::MIN_MAXLENGTH]
-            );
+        if ($field->datatype !== self::DATATYPE) {
+            $problems['datatype'] = get_string('problem_datatype', 'local_cpf', $field->datatype);
         }
         if (empty($field->required)) {
             $problems['required'] = get_string('problem_required', 'local_cpf');
@@ -61,6 +60,21 @@ class fieldcheck {
         if ((int) $field->visible === (int) PROFILE_VISIBLE_NONE) {
             $problems['visible'] = get_string('problem_visible', 'local_cpf');
         }
+        if ((int) $field->visible === (int) PROFILE_VISIBLE_ALL) {
+            $problems['public'] = get_string('problem_public', 'local_cpf');
+        }
         return $problems;
+    }
+
+    /**
+     * Indica se a configuração impede a sincronização.
+     *
+     * Sem o campo do tipo CPF, o plugin poderia apagar valores que só
+     * parecem inválidos por causa da configuração, então não processa nada.
+     *
+     * @return bool
+     */
+    public static function blocks_sync(): bool {
+        return (bool) array_intersect(self::BLOCKING, array_keys(self::problems()));
     }
 }

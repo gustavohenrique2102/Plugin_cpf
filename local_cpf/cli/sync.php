@@ -60,12 +60,28 @@ $field = \local_cpf\sync::get_field();
 if (!$field) {
     cli_error('Campo personalizado de CPF não encontrado. Confira a configuração local_cpf | fieldshortname.');
 }
+if (\local_cpf\fieldcheck::blocks_sync()) {
+    cli_error('O campo CPF precisa ser do tipo "CPF input" (profilefield_brcpf). Nada foi processado.');
+}
 
 foreach (\local_cpf\fieldcheck::problems() as $problem) {
     cli_problem('ATENÇÃO: ' . $problem);
 }
 
 cli_writeln($dryrun ? '*** SIMULAÇÃO: nada será gravado (use --execute para gravar) ***' : '*** GRAVANDO ALTERAÇÕES ***');
+/**
+ * Prepara um valor para uma coluna separada por ponto e vírgula.
+ *
+ * @param string $value
+ * @return string
+ */
+function local_cpf_cli_column(string $value): string {
+    if (strpbrk($value, ";\"\r\n") === false) {
+        return $value;
+    }
+    return '"' . str_replace('"', '""', $value) . '"';
+}
+
 cli_writeln('userid;username;cpf_atual;resultado');
 
 $report = function (int $userid, string $status) use ($DB, $field, $options): void {
@@ -74,7 +90,8 @@ $report = function (int $userid, string $status) use ($DB, $field, $options): vo
     }
     $username = $DB->get_field('user', 'username', ['id' => $userid]);
     $cpf = $DB->get_field('user_info_data', 'data', ['userid' => $userid, 'fieldid' => $field->id]);
-    cli_writeln(implode(';', [$userid, $username, $cpf === false ? '(apagado)' : $cpf, $status]));
+    $columns = [(string) $userid, (string) $username, $cpf === false ? '(apagado)' : (string) $cpf, $status];
+    cli_writeln(implode(';', array_map('local_cpf_cli_column', $columns)));
 };
 
 // Na simulação o CPF é lido antes de qualquer alteração; ao gravar, o valor mostrado já é o novo.

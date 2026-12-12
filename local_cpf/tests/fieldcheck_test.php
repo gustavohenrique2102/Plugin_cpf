@@ -35,8 +35,8 @@ final class fieldcheck_test extends \advanced_testcase {
         require_once($CFG->dirroot . '/user/profile/lib.php');
         $this->resetAfterTest();
         $this->getDataGenerator()->create_custom_profile_field(array_merge([
-            'datatype' => 'text', 'shortname' => 'cpf', 'name' => 'CPF',
-            'required' => 1, 'locked' => 0, 'visible' => PROFILE_VISIBLE_PRIVATE, 'param2' => 14,
+            'datatype' => 'brcpf', 'shortname' => 'cpf', 'name' => 'CPF',
+            'required' => 1, 'locked' => 0, 'visible' => PROFILE_VISIBLE_PRIVATE,
         ], $options));
     }
 
@@ -44,12 +44,6 @@ final class fieldcheck_test extends \advanced_testcase {
         $this->create_field([]);
 
         $this->assertSame([], fieldcheck::problems());
-    }
-
-    public function test_short_maxlength_is_reported(): void {
-        $this->create_field(['param2' => 11]);
-
-        $this->assertSame(['maxlength'], array_keys(fieldcheck::problems()));
     }
 
     public function test_optional_locked_or_hidden_field_is_reported(): void {
@@ -65,16 +59,10 @@ final class fieldcheck_test extends \advanced_testcase {
         $this->assertFalse(fieldcheck::blocks_sync());
     }
 
-    public function test_non_text_field_is_reported_and_blocks_sync(): void {
-        $this->create_field(['datatype' => 'menu', 'param1' => "a\nb"]);
+    public function test_field_not_of_type_cpf_is_reported_and_blocks_sync(): void {
+        $this->create_field(['datatype' => 'text']);
 
         $this->assertArrayHasKey('datatype', fieldcheck::problems());
-        $this->assertTrue(fieldcheck::blocks_sync());
-    }
-
-    public function test_short_maxlength_blocks_sync(): void {
-        $this->create_field(['param2' => 11]);
-
         $this->assertTrue(fieldcheck::blocks_sync());
     }
 

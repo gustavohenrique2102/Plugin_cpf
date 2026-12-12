@@ -44,10 +44,4 @@ if ($hassiteconfig) {
         'cpf',
         PARAM_ALPHANUMEXT
     ));
-    $settings->add(new admin_setting_configcheckbox(
-        'local_cpf/signupvalidation',
-        get_string('signupvalidation', 'local_cpf'),
-        get_string('signupvalidation_desc', 'local_cpf'),
-        1
-    ));
 }

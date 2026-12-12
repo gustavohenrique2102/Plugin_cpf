@@ -1,89 +1,122 @@
-# local_cpf: sincronização de CPF para Moodle 5.0 a 5.3
+# CPF no Número de identificação: Moodle 5.0 a 5.3
 
-Plugin local que copia o CPF do campo personalizado de perfil para o campo nativo
-**Número de identificação** (`idnumber`). Esse campo pode ser pesquisado em web
-services (`core_user_get_users`, `core_user_get_users_by_field`), relatórios e integrações.
+Este repositório tem dois plugins que trabalham juntos:
+
+| Pasta | Plugin | Função |
+|---|---|---|
+| `profilefield_brcpf/` | Tipo de campo de perfil **"CPF input"** | Máscara `000.000.000-00` e validação do CPF **dentro do formulário**: cadastro, editar perfil, tela do administrador e upload de CSV. Cópia do [plugin da comunidade](https://github.com/gfariasonline/moodle-profilefield_brcpf) com uma correção (veja [docs/correcao-brcpf.md](docs/correcao-brcpf.md)). |
+| `local_cpf/` | **CPF para Número de identificação** | Copia o CPF para o campo nativo **Número de identificação** (`idnumber`), que pode ser pesquisado em web services e integrações. É a única coisa que ele faz. |
 
 Nenhum arquivo do Moodle é alterado.
 
-> Escopo, decisões, o que foi feito e o que falta: veja [docs/CONTEXTO.md](docs/CONTEXTO.md).
+> Escopo, decisões, o que foi feito e o que falta: [docs/CONTEXTO.md](docs/CONTEXTO.md).
 
-## O que o plugin faz
+## O que o local_cpf faz
 
-| Momento | O que acontece |
+| Situação | Resultado |
 |---|---|
-| **Cadastro** (`login/signup.php`) | Mostra um erro no campo CPF se ele for inválido ou já estiver cadastrado. A conta só é criada com um CPF válido. |
-| **Depois do cadastro, ao editar o perfil, no login, na criação pelo administrador, por CSV ou por web service** | CPF válido: o campo personalizado fica no formato `000.000.000-00` e o `idnumber` recebe só os números. CPF inválido ou de outra pessoa: o campo personalizado é **apagado** e o `idnumber` não é alterado. No próximo acesso, o Moodle obriga o usuário a preencher o CPF de novo. |
-| **Toda madrugada (3h17)** | A tarefa agendada confere o CPF de todos os usuários. |
-| **Instalação** | Bloqueia o `idnumber` (autenticação manual e auto-cadastro por e-mail), para o usuário não alterar no próprio perfil. |
+| CPF válido | O `idnumber` recebe só os números (`52998224725`). O campo de perfil não é alterado. |
+| CPF inválido (por exemplo, dado antigo cortado) | O campo de perfil é **apagado** e o `idnumber` não muda. No próximo acesso, o Moodle obriga o usuário a preencher de novo. |
+| CPF que já está no `idnumber` de outro usuário | O campo de quem tentou usar é apagado. O dono continua com o CPF. |
+| Troca de um CPF válido por um inválido | O `idnumber` mantém o último CPF válido. |
 
-Regras:
+**Quando roda:** quando um usuário é criado, quando o perfil é atualizado, no login e numa tarefa agendada diária às 3h17.
 
-- **Validação:** só a conta dos dígitos verificadores. Sequências repetidas como `111.111.111-11` são inválidas. Aceita só números ou o formato `000.000.000-00`.
-- **Duplicidade:** o dono do CPF é quem já o tem no `idnumber`. Entre usuários antigos ainda não sincronizados, fica com o CPF o de menor id (o mais antigo); os outros têm o campo apagado.
-- **Troca para um CPF inválido:** o `idnumber` mantém o último CPF válido.
+**Registro:** cada CPF apagado gera o evento "CPF apagado" no log do Moodle, com o motivo (`invalid` ou `duplicate`), sem o CPF.
 
-## Instalação
+**Segurança:** se o campo configurado não for do tipo "CPF input", nada é processado. Isso evita apagar valores por erro de configuração.
 
-1. Copie a pasta `local_cpf` para dentro do Moodle com o nome `cpf`:
-   - **Moodle 5.0:** `<moodle>/local/cpf`
-   - **Moodle 5.1 a 5.3:** `<moodle>/public/local/cpf`
-2. Acesse *Administração do site > Notificações* para instalar.
-3. Abra *Administração do site > Plugins > Plugins locais > Sincronização de CPF*. O quadro **Conferência do campo CPF** mostra se falta ajustar alguma configuração do campo.
+## Instalação e migração do campo atual
 
-## Configuração obrigatória do campo CPF
+Faça primeiro num ambiente de teste. **Faça backup do banco antes do passo 3.**
 
-Em *Administração do site > Usuários > Campos de perfil do usuário > CPF*:
+### 1. Instalar os plugins
 
-| Opção | Valor | Por quê |
+| Plugin | Moodle 5.0 | Moodle 5.1 a 5.3 |
 |---|---|---|
-| **Comprimento máximo** | **14** ou mais | **Essa é a causa dos CPFs sem os 2 últimos dígitos.** O Moodle corta o valor salvo nesse tamanho sem avisar. Com 11, `123.456.789-09` é salvo como `123.456.789`. |
-| Obrigatório | Sim | O Moodle só pede o preenchimento de campos obrigatórios. |
-| Bloqueado | Não | O Moodle não pede o preenchimento de campos bloqueados. |
-| Visível | Visível para o usuário | O Moodle não pede o preenchimento de campos ocultos. |
-| Mostrar na página de cadastro | Sim | Para a validação no cadastro. |
+| `profilefield_brcpf/` | `<moodle>/user/profile/field/brcpf` | `<moodle>/public/user/profile/field/brcpf` |
+| `local_cpf/` | `<moodle>/local/cpf` | `<moodle>/public/local/cpf` |
 
-Se o *shortname* do campo não for `cpf`, ajuste nas configurações do plugin.
+Depois, abra *Administração do site > Notificações*.
 
-## Processar os usuários que já existem
+### 2. Trocar o campo de texto pelo campo do tipo CPF
 
-Depois de instalar e de ajustar o comprimento máximo, rode primeiro a simulação. Ela não grava nada e lista quem seria alterado:
+Em *Administração do site > Usuários > Campos de perfil do usuário*:
+
+1. Edite o campo CPF atual (tipo texto):
+   - troque o **nome breve** de `cpf` para `cpf_old`;
+   - **obrigatório = Não** e **mostrar no cadastro = Não**, para ele não aparecer mais para os usuários.
+2. Crie um campo novo do tipo **"CPF input"**:
+   - nome breve **`cpf`**;
+   - obrigatório **Sim**;
+   - bloqueado **Não**;
+   - visível **"Visível para o usuário"**;
+   - mostrar no cadastro **Sim**;
+   - validar CPF **Sim**.
+
+### 3. Copiar os CPFs para o campo novo
+
+Use os comandos do `brcpf`, a partir da pasta raiz do Moodle. No 5.0, os caminhos começam em `user/...`; do 5.1 em diante, em `public/user/...`.
 
 ```bash
-# Moodle 5.0
-php local/cpf/cli/sync.php
-# Moodle 5.1 a 5.3
-php public/local/cpf/cli/sync.php
+# Conferência (não grava nada)
+php user/profile/field/brcpf/cli/check_cpf_migration.php --from=cpf_old --to=cpf
+# Simulação
+php user/profile/field/brcpf/cli/migrate_cpf.php --from=cpf_old --to=cpf --dry-run
+# De verdade
+php user/profile/field/brcpf/cli/migrate_cpf.php --from=cpf_old --to=cpf
 ```
 
-Confira a lista (colunas separadas por `;`). Para gravar de verdade:
+A conferência lista os CPFs que não têm 11 dígitos. Eles são copiados assim mesmo, e o passo 4 os apaga.
+
+### 4. Preencher o Número de identificação
 
 ```bash
+# Simulação: lista quem seria alterado
+php local/cpf/cli/sync.php
+# De verdade
 php local/cpf/cli/sync.php --execute
 ```
 
-Use `--all` para listar também quem não precisa de alteração.
+Saída da simulação (colunas separadas por `;`): `userid;username;cpf_atual;resultado`. Os resultados possíveis:
 
-> Usuários com CPF apagado vão ser obrigados a preencher o CPF no próximo acesso.
-> Vale avisá-los antes.
+| Resultado | Significado |
+|---|---|
+| `synced` | O CPF vai para o `idnumber`. |
+| `unchanged` | Já estava certo. Só aparece com `--all`. |
+| `cleared_invalid` | O CPF é inválido e vai ser apagado. |
+| `cleared_duplicate` | O CPF já é de outra pessoa e vai ser apagado. |
 
-## Script de máscara (HTML adicional)
+> Usuários com CPF apagado são obrigados a preencher de novo no próximo acesso. Vale avisá-los antes.
+> A saída mostra CPF e nome de usuário juntos: não guarde em arquivo compartilhado.
 
-O arquivo [`extras/script-cpf-whatsapp.html`](extras/script-cpf-whatsapp.html) substitui o
-primeiro bloco `<script>` do *HTML adicional* (o de CPF e WhatsApp). Os outros blocos continuam iguais.
-O script é só ajuda visual enquanto o usuário digita. Quem garante o CPF é o plugin.
+### 5. Apagar o campo antigo
 
-Correções em relação à versão anterior:
+Depois de conferir, apague o campo `cpf_old`.
 
-1. Roda também em `/user/edit.php`, a página de editar o perfil e de completar o cadastro.
-2. Não copia mais o CPF para o `idnumber`. O plugin faz isso no servidor, só com CPF válido.
-3. Aumenta o comprimento máximo do campo no navegador. **Mesmo assim, o comprimento máximo precisa ser 14 na configuração do campo**, porque o Moodle corta o valor no servidor.
-4. O botão "Cancelar" não fica mais travado quando o CPF está incompleto.
+### 6. Bloquear o Número de identificação
+
+Em *Administração do site > Plugins > Autenticação*, em **cada método usado**
+(manual, auto-cadastro por e-mail, OAuth2 etc.), em *Bloquear campos de usuário*, coloque
+**Número de identificação = Bloqueado**.
+
+> **Não bloqueie o campo CPF.** Se ele ficar bloqueado, o usuário não consegue corrigir um CPF
+> apagado, e o Moodle não pede o preenchimento.
+
+### 7. Atualizar o HTML adicional
+
+Troque o primeiro bloco `<script>` (o de CPF e WhatsApp) pelo
+[`extras/script-whatsapp.html`](extras/script-whatsapp.html). O CPF não precisa mais de script,
+porque o campo "CPF input" tem máscara própria. Configure o comprimento máximo do campo WhatsApp em
+**15** ou mais.
+
+### 8. Conferir
+
+Abra *Administração do site > Plugins > Plugins locais > CPF para Número de identificação*. O quadro **Conferência do campo CPF** deve estar verde.
 
 ## Testes
 
-Testes automatizados (PHPUnit) em `local_cpf/tests`:
-
 ```bash
 vendor/bin/phpunit --testsuite local_cpf_testsuite
+vendor/bin/phpunit --testsuite profilefield_brcpf_testsuite
 ```

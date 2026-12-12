@@ -17,15 +17,13 @@
 namespace local_cpf;
 
 /**
- * Sincroniza o campo personalizado CPF com o campo nativo idnumber.
+ * Liga o CPF do campo de perfil (tipo brcpf) ao campo nativo idnumber.
  *
- * - CPF válido: o campo personalizado fica no formato 000.000.000-00
- *   e o idnumber recebe só os números.
- * - CPF inválido ou já usado por outro usuário: o campo personalizado é
- *   apagado (o Moodle pede o preenchimento no próximo acesso) e o idnumber
- *   não é alterado.
+ * - CPF válido: o idnumber recebe só os números. O campo de perfil não é alterado.
+ * - CPF inválido ou já usado por outro usuário: o campo de perfil é apagado
+ *   (o Moodle pede o preenchimento no próximo acesso) e o idnumber não é alterado.
  *
- * As gravações são feitas direto no banco, sem disparar eventos,
+ * As gravações são feitas direto no banco, sem disparar eventos de usuário,
  * para não chamar o próprio observador de novo.
  *
  * @package    local_cpf
@@ -33,11 +31,13 @@ namespace local_cpf;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class sync {
-    /** @var string O campo personalizado configurado não existe. */
+    /** @var string O campo de perfil configurado não existe. */
     public const STATUS_NO_FIELD = 'nofield';
+    /** @var string O campo existe, mas não é do tipo CPF (brcpf). Nada é processado. */
+    public const STATUS_MISCONFIGURED = 'misconfigured';
     /** @var string O usuário não preencheu o CPF (ou não existe). */
     public const STATUS_EMPTY = 'empty';
-    /** @var string Já estava tudo certo. */
+    /** @var string O idnumber já tinha o CPF. */
     public const STATUS_UNCHANGED = 'unchanged';
     /** @var string CPF válido gravado no idnumber. */
     public const STATUS_SYNCED = 'synced';
@@ -47,7 +47,7 @@ class sync {
     public const STATUS_CLEARED_DUPLICATE = 'cleared_duplicate';
 
     /**
-     * Retorna o campo personalizado de CPF configurado.
+     * Retorna o campo de perfil de CPF configurado.
      *
      * @return \stdClass|null
      */
@@ -58,49 +58,22 @@ class sync {
     }
 
     /**
-     * Verifica se o CPF já pertence a outro usuário ativo.
+     * Verifica se o CPF já está no idnumber de outro usuário ativo.
      *
-     * O dono de um CPF é quem já o tem no idnumber. Opcionalmente, também
-     * compara com o campo personalizado de outros usuários, nos dois formatos
-     * (usado no cadastro, para barrar CPFs ainda não sincronizados).
+     * O dono de um CPF é quem já o tem no idnumber.
      *
-     * @param string $cpf CPF válido, formatado ou não.
-     * @param int $exceptuserid Usuário a ignorar (0 para nenhum).
-     * @param \stdClass $field Campo personalizado de CPF.
-     * @param bool $checkprofiledata Também procura no campo personalizado.
+     * @param string $digits CPF só com números.
+     * @param int $exceptuserid Usuário a ignorar.
      * @return bool
      */
-    public static function is_used_by_other(
-        string $cpf,
-        int $exceptuserid,
-        \stdClass $field,
-        bool $checkprofiledata = true
-    ): bool {
+    public static function is_used_by_other(string $digits, int $exceptuserid): bool {
         global $DB;
-        $digits = cpf::digits($cpf);
         $sql = "SELECT 1
                   FROM {user} u
                  WHERE u.deleted = 0
-                   AND u.id <> :userid1
-                   AND u.idnumber = :digits1";
-        if ($DB->record_exists_sql($sql, ['userid1' => $exceptuserid, 'digits1' => $digits])) {
-            return true;
-        }
-        if (!$checkprofiledata) {
-            return false;
-        }
-        $sql = "SELECT 1
-                  FROM {user_info_data} d
-                  JOIN {user} u ON u.id = d.userid AND u.deleted = 0
-                 WHERE d.fieldid = :fieldid
-                   AND d.userid <> :userid
-                   AND (d.data = :digits OR d.data = :formatted)";
-        return $DB->record_exists_sql($sql, [
-            'fieldid' => $field->id,
-            'userid' => $exceptuserid,
-            'digits' => $digits,
-            'formatted' => cpf::format($digits),
-        ]);
+                   AND u.id <> :userid
+                   AND u.idnumber = :digits";
+        return $DB->record_exists_sql($sql, ['userid' => $exceptuserid, 'digits' => $digits]);
     }
 
     /**
@@ -111,50 +84,8 @@ class sync {
      * @return string Uma das constantes STATUS_*.
      */
     public static function process_user(int $userid, bool $dryrun = false): string {
-        global $DB;
-
-        $field = self::get_field();
-        if (!$field) {
-            return self::STATUS_NO_FIELD;
-        }
-        $user = $DB->get_record('user', ['id' => $userid, 'deleted' => 0], 'id, idnumber');
-        $data = $DB->get_record('user_info_data', ['userid' => $userid, 'fieldid' => $field->id]);
-        if (!$user || !$data || trim($data->data) === '') {
-            return self::STATUS_EMPTY;
-        }
-
-        if (!cpf::is_valid($data->data)) {
-            if (!$dryrun) {
-                self::clear($data, $field);
-            }
-            return self::STATUS_CLEARED_INVALID;
-        }
-
-        $digits = cpf::digits($data->data);
-        // Só o idnumber decide: assim quem já está sincronizado nunca perde o CPF,
-        // e, entre usuários ainda não sincronizados, o primeiro processado fica com ele.
-        if (self::is_used_by_other($digits, $userid, $field, false)) {
-            if (!$dryrun) {
-                self::clear($data, $field);
-            }
-            return self::STATUS_CLEARED_DUPLICATE;
-        }
-
-        $formatted = cpf::format($digits);
-        if ($user->idnumber === $digits && $data->data === $formatted) {
-            return self::STATUS_UNCHANGED;
-        }
-
-        if (!$dryrun) {
-            if ($user->idnumber !== $digits) {
-                $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => $digits, 'timemodified' => time()]);
-            }
-            if ($data->data !== $formatted) {
-                $DB->set_field('user_info_data', 'data', $formatted, ['id' => $data->id]);
-            }
-            self::update_session_user($userid, $field->shortname, $formatted, $digits);
-        }
-        return self::STATUS_SYNCED;
+        $claimed = [];
+        return self::process($userid, $dryrun, $claimed);
     }
 
     /**
@@ -170,52 +101,115 @@ class sync {
         if (!$field) {
             return [self::STATUS_NO_FIELD => 1];
         }
+        if (fieldcheck::blocks_sync()) {
+            return [self::STATUS_MISCONFIGURED => 1];
+        }
         $counts = [];
+        // CPFs já atribuídos nesta rodada. Na simulação nada é gravado, então é isto
+        // que faz a simulação prever os duplicados exatamente como a execução.
+        $claimed = [];
         $sql = "SELECT d.userid
                   FROM {user_info_data} d
                   JOIN {user} u ON u.id = d.userid AND u.deleted = 0
                  WHERE d.fieldid = :fieldid
               ORDER BY d.userid";
-        $userids = $DB->get_fieldset_sql($sql, ['fieldid' => $field->id]);
-        foreach ($userids as $userid) {
-            $status = self::process_user((int) $userid, $dryrun);
+        $rs = $DB->get_recordset_sql($sql, ['fieldid' => $field->id]);
+        foreach ($rs as $record) {
+            $userid = (int) $record->userid;
+            $status = self::process($userid, $dryrun, $claimed);
             $counts[$status] = ($counts[$status] ?? 0) + 1;
             if ($report) {
-                $report((int) $userid, $status);
+                $report($userid, $status);
             }
         }
+        $rs->close();
         return $counts;
     }
 
     /**
-     * Apaga o CPF do campo personalizado.
+     * Confere e sincroniza o CPF de um usuário.
+     *
+     * @param int $userid
+     * @param bool $dryrun
+     * @param array $claimed [cpf => userid] já atribuídos nesta rodada.
+     * @return string
+     */
+    private static function process(int $userid, bool $dryrun, array &$claimed): string {
+        global $DB;
+
+        $field = self::get_field();
+        if (!$field) {
+            return self::STATUS_NO_FIELD;
+        }
+        if (fieldcheck::blocks_sync()) {
+            return self::STATUS_MISCONFIGURED;
+        }
+        $user = $DB->get_record('user', ['id' => $userid, 'deleted' => 0], 'id, idnumber');
+        $data = $DB->get_record('user_info_data', ['userid' => $userid, 'fieldid' => $field->id]);
+        if (!$user || !$data || trim($data->data) === '') {
+            return self::STATUS_EMPTY;
+        }
+
+        if (!cpf::is_valid($data->data)) {
+            if (!$dryrun) {
+                self::clear($data, $field, 'invalid');
+            }
+            return self::STATUS_CLEARED_INVALID;
+        }
+
+        $digits = cpf::digits($data->data);
+        $claimedbyother = isset($claimed[$digits]) && $claimed[$digits] !== $userid;
+        if ($claimedbyother || self::is_used_by_other($digits, $userid)) {
+            if (!$dryrun) {
+                self::clear($data, $field, 'duplicate');
+            }
+            return self::STATUS_CLEARED_DUPLICATE;
+        }
+        $claimed[$digits] = $userid;
+
+        if ($user->idnumber === $digits) {
+            return self::STATUS_UNCHANGED;
+        }
+        if (!$dryrun) {
+            $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => $digits, 'timemodified' => time()]);
+            self::update_session_user($userid, null, $digits);
+        }
+        return self::STATUS_SYNCED;
+    }
+
+    /**
+     * Apaga o CPF do campo de perfil e registra o motivo no log do Moodle.
      *
      * @param \stdClass $data Registro de user_info_data.
-     * @param \stdClass $field Campo personalizado.
+     * @param \stdClass $field Campo de perfil.
+     * @param string $reason invalid ou duplicate.
      */
-    private static function clear(\stdClass $data, \stdClass $field): void {
+    private static function clear(\stdClass $data, \stdClass $field, string $reason): void {
         global $DB;
         $DB->delete_records('user_info_data', ['id' => $data->id]);
-        self::update_session_user((int) $data->userid, $field->shortname, '', null);
+        self::update_session_user((int) $data->userid, $field->shortname, null);
+        event\cpf_cleared::create([
+            'context' => \context_system::instance(),
+            'relateduserid' => (int) $data->userid,
+            'other' => ['reason' => $reason],
+        ])->trigger();
     }
 
     /**
      * Mantém a sessão do usuário logado igual ao banco.
      *
      * @param int $userid
-     * @param string $shortname
-     * @param string $cpf Valor do campo personalizado.
+     * @param string|null $clearedshortname Campo apagado, ou null.
      * @param string|null $idnumber Novo idnumber, ou null para não mudar.
      */
-    private static function update_session_user(int $userid, string $shortname, string $cpf, ?string $idnumber): void {
+    private static function update_session_user(int $userid, ?string $clearedshortname, ?string $idnumber): void {
         global $USER;
         if (empty($USER->id) || (int) $USER->id !== $userid) {
             return;
         }
-        if (!isset($USER->profile) || !is_array($USER->profile)) {
-            $USER->profile = [];
+        if ($clearedshortname !== null && isset($USER->profile) && is_array($USER->profile)) {
+            $USER->profile[$clearedshortname] = '';
         }
-        $USER->profile[$shortname] = $cpf;
         if ($idnumber !== null) {
             $USER->idnumber = $idnumber;
         }

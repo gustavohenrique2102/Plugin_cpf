@@ -1,5 +1,5 @@
 <?php
-// This file is part of Moodle - https://moodle.org/
+// This file is part of Moodle - http://moodle.org/
 //
 // Moodle is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -12,22 +12,21 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Funções de extensão chamadas pelo Moodle.
+ * Version metadata for the profilefield_brcpf plugin.
  *
- * @package    local_cpf
- * @copyright  2026 Escola Superior
- * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @package   profilefield_brcpf
+ * @copyright  2026 Thiago Serrao
+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-/**
- * Valida o CPF no formulário de cadastro, sem alterar o código do Moodle.
- *
- * @param array $data Dados enviados.
- * @return array Erros.
- */
-function local_cpf_validate_extend_signup_form($data) {
-    return \local_cpf\signup::validate((array) $data);
-}
+defined('MOODLE_INTERNAL') || die();
+
+$plugin->version    = 2026121200;
+$plugin->requires   = 2024100700;  // Moodle 4.5.
+$plugin->supported  = [405, 502];
+$plugin->component  = 'profilefield_brcpf';
+$plugin->maturity   = MATURITY_STABLE;
+$plugin->release    = '2.1.2';

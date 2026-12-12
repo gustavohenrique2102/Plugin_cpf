@@ -1,0 +1,129 @@
+<script>
+/*
+ * Máscara do WhatsApp nos formulários de usuário. Formato: (00) 00000-0000.
+ *
+ * Substitui o primeiro bloco do "HTML adicional" (o antigo bloco de CPF e WhatsApp).
+ * A máscara do CPF saiu deste script: o campo do tipo "CPF input" (profilefield_brcpf)
+ * já tem máscara e validação próprias.
+ *
+ * Correções:
+ *  - Telefone colado com código do país (+55 31 99999-9999) ou com zero de operadora
+ *    (031 99999-9999): o 55 e o zero inicial são descartados, em vez de o 55 virar DDD.
+ *  - Apagar ou digitar no meio do número não joga mais o cursor para o final.
+ *  - Roda também em /user/edit.php, e o botão "Cancelar" não fica bloqueado.
+ *  - Mostra o teclado numérico no celular.
+ *
+ * ATENÇÃO: o comprimento máximo do campo WhatsApp precisa ser 15 ou mais na
+ * configuração do campo, porque o Moodle corta o valor salvo nesse tamanho.
+ */
+(function () {
+    'use strict';
+
+    const ROTAS = ['/login/signup.php', '/user/edit.php', '/user/editadvanced.php'];
+
+    function paginaPermitida() {
+        const caminho = window.location.pathname;
+        return ROTAS.some(function (rota) {
+            return caminho.endsWith(rota);
+        });
+    }
+
+    function digitosDoTelefone(valor) {
+        let digitos = String(valor || '').replace(/\D/g, '');
+        if (digitos.length > 11 && digitos.startsWith('55')) {
+            digitos = digitos.substring(2);
+        }
+        if (digitos.length > 11 && digitos.startsWith('0')) {
+            digitos = digitos.replace(/^0+/, '');
+        }
+        return digitos.substring(0, 11);
+    }
+
+    function formatar(digitos) {
+        return digitos
+            .replace(/(\d{2})(\d)/, '($1) $2')
+            .replace(/(\d{5})(\d)/, '$1-$2');
+    }
+
+    function posicaoAposDigitos(texto, quantidade) {
+        if (quantidade <= 0) {
+            return 0;
+        }
+        let vistos = 0;
+        for (let i = 0; i < texto.length; i++) {
+            if (/\d/.test(texto[i])) {
+                vistos++;
+                if (vistos === quantidade) {
+                    let posicao = i + 1;
+                    // Pula separadores logo depois do dígito, como ") " e "-".
+                    while (posicao < texto.length && !/\d/.test(texto[posicao])) {
+                        posicao++;
+                    }
+                    return posicao;
+                }
+            }
+        }
+        return texto.length;
+    }
+
+    function iniciar() {
+        if (!paginaPermitida()) {
+            return;
+        }
+        const input =
+            document.getElementById('id_profile_field_whatsapp') ||
+            document.querySelector('input[name="profile_field_whatsapp"]');
+
+        if (!input || input.dataset.whatsappConfigurado === 'true') {
+            return;
+        }
+        input.dataset.whatsappConfigurado = 'true';
+        input.setAttribute('inputmode', 'numeric');
+        if (input.maxLength > 0 && input.maxLength < 15) {
+            input.maxLength = 15;
+        }
+        if (input.form) {
+            input.form.querySelectorAll('[data-cancel], [data-skip-validation]').forEach(function (botao) {
+                botao.formNoValidate = true;
+            });
+        }
+
+        function processar() {
+            const valorAntes = input.value;
+            const cursor = input.selectionStart === null ? valorAntes.length : input.selectionStart;
+            const digitosAntesDoCursor = valorAntes.substring(0, cursor).replace(/\D/g, '').length;
+            const colado = valorAntes.replace(/\D/g, '').length > 11;
+
+            const digitos = digitosDoTelefone(valorAntes);
+            const formatado = formatar(digitos);
+            if (formatado !== valorAntes) {
+                input.value = formatado;
+                if (document.activeElement === input) {
+                    const posicao = colado ? formatado.length : posicaoAposDigitos(formatado, digitosAntesDoCursor);
+                    input.setSelectionRange(posicao, posicao);
+                }
+            }
+
+            if (digitos.length === 0) {
+                input.setCustomValidity('');
+            } else if (digitos.length < 11) {
+                input.setCustomValidity('Número incompleto');
+            } else if (/^(\d)\1+$/.test(digitos)) {
+                input.setCustomValidity('Número inválido');
+            } else {
+                input.setCustomValidity('');
+            }
+        }
+
+        input.addEventListener('input', processar);
+        input.addEventListener('blur', processar);
+        processar();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciar, {once: true});
+    } else {
+        iniciar();
+    }
+}());
+</script>

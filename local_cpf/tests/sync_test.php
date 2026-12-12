@@ -36,7 +36,7 @@ final class sync_test extends \advanced_testcase {
         require_once($CFG->dirroot . '/user/lib.php');
         $this->resetAfterTest();
         $this->field = $this->getDataGenerator()->create_custom_profile_field([
-            'datatype' => 'text',
+            'datatype' => 'brcpf',
             'shortname' => 'cpf',
             'name' => 'CPF',
             'required' => 1,
@@ -90,9 +90,19 @@ final class sync_test extends \advanced_testcase {
         return $this->getDataGenerator()->create_user($record);
     }
 
-    public function test_valid_cpf_fills_idnumber_and_formats_field(): void {
+    public function test_valid_cpf_fills_idnumber_and_keeps_field(): void {
         $user = $this->create_plain_user();
         $this->set_cpf_raw($user->id, '52998224725');
+
+        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($user->id));
+
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
+        $this->assertSame('52998224725', $this->get_cpf($user->id));
+    }
+
+    public function test_formatted_cpf_fills_idnumber_with_digits_only(): void {
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '529.982.247-25');
 
         $this->assertSame(sync::STATUS_SYNCED, sync::process_user($user->id));
 
@@ -184,20 +194,9 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame('111.444.777-35', $this->get_cpf($second->id));
     }
 
-    public function test_short_maxlength_blocks_sync(): void {
+    public function test_field_not_of_type_cpf_blocks_sync(): void {
         global $DB;
-        $DB->set_field('user_info_field', 'param2', 11, ['id' => $this->field->id]);
-        $user = $this->create_plain_user();
-        $this->set_cpf_raw($user->id, '529.982.247');
-
-        $this->assertSame(sync::STATUS_MISCONFIGURED, sync::process_user($user->id));
-
-        $this->assertSame('529.982.247', $this->get_cpf($user->id));
-    }
-
-    public function test_non_text_field_blocks_sync(): void {
-        global $DB;
-        $DB->set_field('user_info_field', 'datatype', 'menu', ['id' => $this->field->id]);
+        $DB->set_field('user_info_field', 'datatype', 'text', ['id' => $this->field->id]);
         $user = $this->create_plain_user();
         $this->set_cpf_raw($user->id, '123');
 
@@ -218,10 +217,12 @@ final class sync_test extends \advanced_testcase {
         sync::process_user($duplicate->id);
         sync::process_user($invalid->id, true);
 
-        $events = array_values(array_filter($sink->get_events(),
-            fn($e) => $e instanceof \local_cpf\event\cpf_cleared));
+        $events = array_values(array_filter(
+            $sink->get_events(),
+            fn($e) => $e instanceof \local_cpf\event\cpf_cleared
+        ));
         $this->assertCount(2, $events);
-        $this->assertSame($invalid->id, (int) $events[0]->relateduserid);
+        $this->assertSame((int) $invalid->id, (int) $events[0]->relateduserid);
         $this->assertSame('invalid', $events[0]->other['reason']);
         $this->assertSame('duplicate', $events[1]->other['reason']);
         $this->assertStringNotContainsString('529', json_encode($events[0]->get_data()));
@@ -255,7 +256,7 @@ final class sync_test extends \advanced_testcase {
 
     public function test_configured_shortname_is_used(): void {
         $field = $this->getDataGenerator()->create_custom_profile_field([
-            'datatype' => 'text', 'shortname' => 'CPF', 'name' => 'CPF maiúsculo',
+            'datatype' => 'brcpf', 'shortname' => 'CPF', 'name' => 'CPF maiúsculo',
         ]);
         set_config('fieldshortname', 'CPF', 'local_cpf');
         $user = $this->create_plain_user();
@@ -275,7 +276,6 @@ final class sync_test extends \advanced_testcase {
         sync::process_user($user->id);
 
         $this->assertSame('52998224725', $USER->idnumber);
-        $this->assertSame('529.982.247-25', $USER->profile['cpf']);
     }
 
     public function test_user_created_event_triggers_sync(): void {

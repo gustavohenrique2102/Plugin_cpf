@@ -63,7 +63,24 @@ class observer {
         try {
             sync::process_user($userid);
         } catch (\Throwable $e) {
-            debugging('local_cpf: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            debugging('local_cpf: ' . self::describe_error($e), DEBUG_DEVELOPER);
         }
+    }
+
+    /**
+     * Descreve um erro sem a mensagem da exceção.
+     *
+     * Erros de banco do Moodle incluem os parâmetros da consulta na mensagem,
+     * e esses parâmetros podem conter o CPF.
+     *
+     * @param \Throwable $e
+     * @return string
+     */
+    public static function describe_error(\Throwable $e): string {
+        $description = get_class($e);
+        if ($e instanceof \moodle_exception) {
+            $description .= ' (' . $e->errorcode . ')';
+        }
+        return $description . ' at ' . basename($e->getFile()) . ':' . $e->getLine();
     }
 }

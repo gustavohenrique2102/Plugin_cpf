@@ -1,0 +1,26 @@
+/vendor/
+/node_modules/
+*.log
+config.php
+
+# Planejamento local (não vai para o GitHub)
+.planning/
+
+# Configurações locais de ferramentas de desenvolvimento
+.claude
+.codegraph
+.mcp.json
+CLAUDE.md
+.claudeignore
+.codex
+codex.md
+.gemini
+gemini.md
+.cursor
+.cursorignore
+.cursorcontext
+.continue
+.aider*
+.codeium
+.github/copilot*
+*.copilot
