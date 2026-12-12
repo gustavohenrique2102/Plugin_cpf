@@ -17,7 +17,7 @@ A parte 2 é aplicada **depois** da parte 1.
 - **Se aceitar só a 1, ou nenhuma:** a cópia deste repositório continua valendo.
 
 Versão do autor analisada: 2.1.1 (`2026082803`), commit `a8715564da3e367d64dc5de01c0ad46b3b916ecf`.
-Nossa cópia: parte 1 = 2.1.2 (`2026121200`); partes 1 + 2 = 2.2.2 (`2026121203`).
+Nossa cópia: parte 1 = 2.1.2 (`2026121200`); partes 1 + 2 = 2.3.0 (`2026121204`).
 
 ---
 
@@ -111,6 +111,11 @@ depois a 2) e abrir um *pull request* para cada parte.
 >   página de conversão) e *Criar um campo CPF input novo* (mostra o formulário de sempre). Um
 >   segundo campo deixaria o CPF guardado em dois lugares. Editar um campo existente não muda. Sem
 >   JavaScript, os botões aparecem acima do formulário inteiro.
+> - **CPFs repetidos:** enquanto o mesmo CPF estiver em mais de uma conta, o formulário recusa o
+>   CPF para todas ("CPF já existe") e nenhuma delas consegue salvar o perfil. Ao lado de cada campo
+>   CPF input, o botão **CPFs repetidos** lista essas contas (CPF mascarado) e, depois de confirmar,
+>   apaga o CPF de todas (as contas continuam); cada pessoa digita de novo. Também por linha de
+>   comando: `cli/clear_duplicates.php --field=cpf [--execute]`.
 > - **Linha de comando** `cli/convert_field.php --field=cpf [--to=brcpf|text] [--execute]`.
 > - A conversão muda **só o tipo** do campo e liga a validação. O campo mantém id, nome breve, nome,
 >   categoria, configurações e os valores digitados. As configurações de texto ficam guardadas e são
@@ -118,8 +123,8 @@ depois a 2) e abrir um *pull request* para cada parte.
 > - Fica registrado o evento padrão `user_info_field_updated`.
 > - A página só grava por POST (com `sesskey`), como os botões de confirmação do Moodle já enviam.
 > - Textos em inglês e português; testes PHPUnit (`tests/converter_test.php`,
->   `tests/define_test.php`); seção no README; entradas 2.2.0 a
->   2.2.2 no CHANGES.md;
+>   `tests/define_test.php`, `tests/duplicates_test.php`); seção no README; entradas 2.2.0 a
+>   2.3.0 no CHANGES.md;
 >   `$plugin->supported` até 5.3.
 >
 > Testamos no Moodle 5.0.12, no 5.2.6+ e no 5.3.2+, com PHPUnit e no navegador (simular, converter, cadastro
@@ -149,15 +154,16 @@ depois a 2) e abrir um *pull request* para cada parte.
 | `convert.php` | Nova página. |
 | `cli/convert_field.php` | Novo comando. |
 | `lang/en`, `lang/pt_br` | Textos novos (as traduções do autor foram mantidas; em português o tipo se chama "Campo de CPF", como o nome do plugin). |
-| `tests/converter_test.php`, `tests/define_test.php` | Novos. 14 testes. |
-| `README.md`, `CHANGES.md`, `version.php` | 2.2.2 (`2026121203`), `supported` até 503. |
+| `classes/duplicates.php`, `cli/clear_duplicates.php` | Novos. Lista e apaga CPFs repetidos. |
+| `tests/converter_test.php`, `tests/define_test.php`, `tests/duplicates_test.php` | Novos. 18 testes. |
+| `README.md`, `CHANGES.md`, `version.php` | 2.3.0 (`2026121204`), `supported` até 503. |
 
 **Efeito colateral da parte 1:** CPFs que perderam o zero inicial em planilhas (10 dígitos, por
 exemplo `1234567890` em vez de `01234567890`) passam a ser recusados no formulário. Para quem digita,
 isso está certo: a pessoa vê o erro e corrige.
 
 **Numeração de versão:** o Moodle não aceita "rebaixar" um plugin. Se o autor publicar com número
-menor que o da nossa cópia (`2026121203`), espere uma versão oficial com número maior ou igual antes
+menor que o da nossa cópia (`2026121204`), espere uma versão oficial com número maior ou igual antes
 de trocar.
 
 **Correção de uma afirmação anterior:** a versão antiga deste documento dizia que o CPF de contas

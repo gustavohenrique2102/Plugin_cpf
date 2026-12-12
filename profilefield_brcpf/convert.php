@@ -25,6 +25,7 @@
 require(__DIR__ . '/../../../../config.php');
 
 use profilefield_brcpf\converter;
+use profilefield_brcpf\duplicates;
 
 $action = optional_param('action', '', PARAM_ALPHA);
 $fieldid = optional_param('fieldid', 0, PARAM_INT);
@@ -69,6 +70,52 @@ if ($fieldid) {
         );
     }
 
+    if ($action === 'clearduplicates' && $posted && confirm_sesskey()) {
+        $count = duplicates::clear($field->id);
+        redirect(
+            $baseurl,
+            get_string('dup_done', 'profilefield_brcpf', $count),
+            null,
+            \core\output\notification::NOTIFY_SUCCESS
+        );
+    }
+
+    if ($action === 'duplicates') {
+        $groups = duplicates::find($field->id);
+        echo $OUTPUT->header();
+        echo $OUTPUT->heading(get_string('dup_heading', 'profilefield_brcpf', $fieldname));
+        if (!$groups) {
+            echo $OUTPUT->notification(get_string('dup_none', 'profilefield_brcpf'), 'success', false);
+            echo $OUTPUT->continue_button($baseurl);
+            echo $OUTPUT->footer();
+            exit;
+        }
+        echo html_writer::tag('p', get_string('dup_intro', 'profilefield_brcpf'));
+        $table = new html_table();
+        $table->attributes['class'] = 'generaltable w-auto';
+        $table->head = [get_string('dup_cpf', 'profilefield_brcpf'), get_string('dup_accounts', 'profilefield_brcpf')];
+        $total = 0;
+        foreach ($groups as $digits => $records) {
+            $accounts = [];
+            foreach ($records as $record) {
+                $accounts[] = html_writer::link(
+                    new moodle_url('/user/profile.php', ['id' => $record->userid]),
+                    fullname($record)
+                ) . ' (' . s($record->username) . ')';
+                $total++;
+            }
+            $table->data[] = [duplicates::mask((string) $digits), implode('<br>', $accounts)];
+        }
+        echo html_writer::table($table);
+        echo $OUTPUT->confirm(
+            get_string('dup_confirm', 'profilefield_brcpf', $total),
+            new moodle_url($baseurl, ['action' => 'clearduplicates', 'fieldid' => $field->id, 'confirm' => 1]),
+            $baseurl
+        );
+        echo $OUTPUT->footer();
+        exit;
+    }
+
     if ($action === 'preview' && $field->datatype === 'text') {
         $preview = converter::preview($field->id);
         echo $OUTPUT->header();
@@ -106,24 +153,24 @@ echo $OUTPUT->heading(get_string('convert_title', 'profilefield_brcpf'));
 echo html_writer::tag('p', get_string('convert_intro', 'profilefield_brcpf'));
 
 /**
- * Prints a list of fields, each with one action button.
+ * Prints a list of fields, each with its action buttons.
  *
  * @param array $fields Field records.
- * @param string $action Action parameter.
- * @param string $label Button label.
+ * @param array $actions [action parameter => button label]
  * @param moodle_url $baseurl
  */
-function profilefield_brcpf_field_list(array $fields, string $action, string $label, moodle_url $baseurl): void {
+function profilefield_brcpf_field_list(array $fields, array $actions, moodle_url $baseurl): void {
     global $OUTPUT;
     $table = new html_table();
     $table->attributes['class'] = 'generaltable w-auto';
     $table->head = [get_string('profilename', 'admin'), get_string('profileshortname', 'admin'), ''];
     foreach ($fields as $field) {
-        $table->data[] = [
-            format_string($field->name),
-            s($field->shortname),
-            $OUTPUT->single_button(new moodle_url($baseurl, ['action' => $action, 'fieldid' => $field->id]), $label, 'get'),
-        ];
+        $buttons = '';
+        foreach ($actions as $action => $label) {
+            $url = new moodle_url($baseurl, ['action' => $action, 'fieldid' => $field->id]);
+            $buttons .= $OUTPUT->single_button($url, $label, 'get', ['class' => 'singlebutton d-inline-block me-2']);
+        }
+        $table->data[] = [format_string($field->name), s($field->shortname), $buttons];
     }
     echo html_writer::table($table);
 }
@@ -131,7 +178,7 @@ function profilefield_brcpf_field_list(array $fields, string $action, string $la
 echo $OUTPUT->heading(get_string('convert_textfields', 'profilefield_brcpf'), 3);
 $textfields = converter::convertible_fields();
 if ($textfields) {
-    profilefield_brcpf_field_list($textfields, 'preview', get_string('convert_simulate', 'profilefield_brcpf'), $baseurl);
+    profilefield_brcpf_field_list($textfields, ['preview' => get_string('convert_simulate', 'profilefield_brcpf')], $baseurl);
 } else {
     echo html_writer::tag('p', get_string('convert_notext', 'profilefield_brcpf'));
 }
@@ -139,7 +186,10 @@ if ($textfields) {
 echo $OUTPUT->heading(get_string('convert_cpffields', 'profilefield_brcpf'), 3);
 $cpffields = converter::cpf_fields();
 if ($cpffields) {
-    profilefield_brcpf_field_list($cpffields, 'totext', get_string('revert', 'profilefield_brcpf'), $baseurl);
+    profilefield_brcpf_field_list($cpffields, [
+        'duplicates' => get_string('dup_button', 'profilefield_brcpf'),
+        'totext' => get_string('revert', 'profilefield_brcpf'),
+    ], $baseurl);
 } else {
     echo html_writer::tag('p', get_string('converter_nobrcpf', 'profilefield_brcpf'));
 }

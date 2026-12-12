@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.3.0] - 2026-12-12
+### Added
+- Clear repeated CPFs. While the same CPF is stored in more than one account,
+  the form refuses it for every one of them ("CPF already exists"), so none of
+  these people can save their profile, and nothing could be done about it from
+  this plugin. The conversion page now has **Repeated CPFs** next to each CPF
+  input field: it lists the accounts (CPF masked) and, after confirmation,
+  clears the CPF from all of them. The accounts are kept; each person types the
+  CPF again and the form accepts it only for the first one. A value corrected
+  in the meantime is kept, and a "user updated" event is triggered for each
+  account.
+  - CLI `cli/clear_duplicates.php --field=<shortname> [--execute]`.
+
 ## [2.2.2] - 2026-12-12
 ### Changed
 - A new CPF input field starts with two buttons: **Convert an existing field**

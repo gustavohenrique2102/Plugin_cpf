@@ -83,6 +83,21 @@ existente**, depois em **Simular a conversão** e confirme. O campo
 mantém nome, nome breve, configurações e os valores já digitados; só o tipo
 muda. Dá para voltar para texto na mesma página.
 
+Repeated CPFs
+---
+While the same CPF is stored in more than one account, the form refuses it for
+every one of them ("CPF already exists"), so none of these people can save
+their profile. On the conversion page, **Repeated CPFs** (next to each CPF
+input field) lists these accounts, with the CPF masked, and after confirmation
+clears the CPF from all of them. The accounts are kept; each person types the
+CPF again and the form accepts it only for the first one. Check the list first:
+if two accounts belong to the same person, fix that by hand.
+
+```
+php user/profile/field/brcpf/cli/clear_duplicates.php --field=cpf
+php user/profile/field/brcpf/cli/clear_duplicates.php --field=cpf --execute
+```
+
 Migrating data from an old CPF field
 ---
 

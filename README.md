@@ -81,6 +81,14 @@ O Moodle não deixa trocar o tipo de um campo pela tela de editar campo. O brcpf
 4. Confirme. O campo continua com o mesmo nome breve (`cpf`), nome, configurações e valores; só o
    tipo muda, e a validação do CPF é ligada.
 
+**CPFs repetidos só com o brcpf:** na mesma página, ao lado do campo já convertido, o botão
+**CPFs repetidos** lista as contas que têm o mesmo CPF (mascarado) e, depois de confirmar, apaga o
+CPF de todas elas (as contas continuam). Pelo comando: `php user/profile/field/brcpf/cli/clear_duplicates.php
+--field=cpf` (sem `--execute` só lista). Com o `local_cpf` instalado e ligado, o `idnumber` dessas
+contas também é limpo; e o próprio `local_cpf` já faz essa limpeza no passo 4. **Antes de apagar,
+confira a lista**: se as duas contas forem da mesma pessoa, resolva à mão (exclua ou corrija a conta
+extra) para ela não perder o CPF.
+
 Para voltar atrás: na mesma página, **Voltar para texto**. Isso desfaz só o **tipo** do campo.
 Os CPFs que o `local_cpf` apagar depois (inválidos e repetidos) e os `idnumber` que ele alterar
 **não voltam**: para isso, só o backup do banco.

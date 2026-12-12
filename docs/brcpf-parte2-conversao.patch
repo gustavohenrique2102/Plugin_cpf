@@ -1,9 +1,22 @@
 diff -ruN a/CHANGES.md b/CHANGES.md
---- a/CHANGES.md	2026-12-12 19:21:42.046479225 +0000
-+++ b/CHANGES.md	2026-12-12 19:21:42.048434182 +0000
-@@ -1,5 +1,45 @@
+--- a/CHANGES.md	2026-12-12 19:53:06.100083319 +0000
++++ b/CHANGES.md	2026-12-12 19:53:06.104506973 +0000
+@@ -1,5 +1,58 @@
  # Changelog
  
++## [2.3.0] - 2026-12-12
++### Added
++- Clear repeated CPFs. While the same CPF is stored in more than one account,
++  the form refuses it for every one of them ("CPF already exists"), so none of
++  these people can save their profile, and nothing could be done about it from
++  this plugin. The conversion page now has **Repeated CPFs** next to each CPF
++  input field: it lists the accounts (CPF masked) and, after confirmation,
++  clears the CPF from all of them. The accounts are kept; each person types the
++  CPF again and the form accepts it only for the first one. A value corrected
++  in the meantime is kept, and a "user updated" event is triggered for each
++  account.
++  - CLI `cli/clear_duplicates.php --field=<shortname> [--execute]`.
++
 +## [2.2.2] - 2026-12-12
 +### Changed
 +- A new CPF input field starts with two buttons: **Convert an existing field**
@@ -48,8 +61,8 @@ diff -ruN a/CHANGES.md b/CHANGES.md
  ### Fixed
  - CPF validation no longer pads the value with leading zeros. Values without
 diff -ruN a/README.md b/README.md
---- a/README.md	2026-12-12 19:21:42.046499592 +0000
-+++ b/README.md	2026-12-12 19:21:42.048459420 +0000
+--- a/README.md	2026-12-12 19:53:06.100268134 +0000
++++ b/README.md	2026-12-12 19:53:06.104535393 +0000
 @@ -6,7 +6,7 @@
  
  Compatibility
@@ -59,7 +72,7 @@ diff -ruN a/README.md b/README.md
  
  The Cadastro de Pessoas Físicas (CPF) – Portuguese for Natural Persons Register – is a number attributed by the Brazilian revenue agency (Receita Federal – Federal Revenue) to both Brazilians and resident aliens who pay taxes or take part, directly or indirectly, in activities that provide revenue for any of the dozens of different types of taxes existing in Brazil.
  
-@@ -44,6 +44,45 @@
+@@ -44,6 +44,60 @@
  * Uncompress to user/profile/field/brcpf
  * Go to **Notifications**
  
@@ -102,24 +115,39 @@ diff -ruN a/README.md b/README.md
 +mantém nome, nome breve, configurações e os valores já digitados; só o tipo
 +muda. Dá para voltar para texto na mesma página.
 +
++Repeated CPFs
++---
++While the same CPF is stored in more than one account, the form refuses it for
++every one of them ("CPF already exists"), so none of these people can save
++their profile. On the conversion page, **Repeated CPFs** (next to each CPF
++input field) lists these accounts, with the CPF masked, and after confirmation
++clears the CPF from all of them. The accounts are kept; each person types the
++CPF again and the form accepts it only for the first one. Check the list first:
++if two accounts belong to the same person, fix that by hand.
++
++```
++php user/profile/field/brcpf/cli/clear_duplicates.php --field=cpf
++php user/profile/field/brcpf/cli/clear_duplicates.php --field=cpf --execute
++```
++
  Migrating data from an old CPF field
  ---
  
 diff -ruN a/amd/build/new_field_choice.min.js b/amd/build/new_field_choice.min.js
 --- a/amd/build/new_field_choice.min.js	1970-01-01 00:00:00.000000000 +0000
-+++ b/amd/build/new_field_choice.min.js	2026-12-12 19:21:42.048509902 +0000
++++ b/amd/build/new_field_choice.min.js	2026-12-12 19:53:06.104579935 +0000
 @@ -0,0 +1,2 @@
 +define("profilefield_brcpf/new_field_choice",["exports"],(function(_exports){Object.defineProperty(_exports,"__esModule",{value:!0}),_exports.init=void 0;_exports.init=choiceId=>{const choice=document.getElementById(choiceId),form=choice?choice.closest("form"):null;if(!form)return;const dialogue=form.closest(".modal-content"),hidden=[...form.querySelectorAll(":scope > fieldset, :scope > .collapsible-actions")];dialogue&&hidden.push(...dialogue.querySelectorAll('.modal-footer [data-action="save"]')),hidden.forEach((element=>element.classList.add("d-none"))),choice.querySelector('[data-action="profilefield_brcpf-create"]').addEventListener("click",(()=>{hidden.forEach((element=>element.classList.remove("d-none"))),choice.classList.add("d-none");const first=form.querySelector('input[name="shortname"]');first&&first.focus()}))}}));
 +//# sourceMappingURL=new_field_choice.min.js.map
 diff -ruN a/amd/build/new_field_choice.min.js.map b/amd/build/new_field_choice.min.js.map
 --- a/amd/build/new_field_choice.min.js.map	1970-01-01 00:00:00.000000000 +0000
-+++ b/amd/build/new_field_choice.min.js.map	2026-12-12 19:21:42.048522279 +0000
++++ b/amd/build/new_field_choice.min.js.map	2026-12-12 19:53:06.104589473 +0000
 @@ -0,0 +1 @@
 +{"version":3,"file":"new_field_choice.min.js","sources":["../src/new_field_choice.js"],"sourcesContent":["// This file is part of Moodle - http://moodle.org/\n//\n// Moodle is free software: you can redistribute it and/or modify\n// it under the terms of the GNU General Public License as published by\n// the Free Software Foundation, either version 3 of the License, or\n// (at your option) any later version.\n//\n// Moodle is distributed in the hope that it will be useful,\n// but WITHOUT ANY WARRANTY; without even the implied warranty of\n// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n// GNU General Public License for more details.\n//\n// You should have received a copy of the GNU General Public License\n// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.\n\n/**\n * New CPF input field: choose between converting an existing field and creating a new one.\n *\n * The rest of the form (and the Save button of the dialogue) stays hidden until\n * \"Create a new field\" is clicked.\n *\n * @module     profilefield_brcpf/new_field_choice\n * @copyright  2026 Thiago Serrao\n * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later\n */\n\n/**\n * Sets up the choice block.\n *\n * @param {string} choiceId Id of the choice block.\n */\nexport const init = (choiceId) => {\n    const choice = document.getElementById(choiceId);\n    const form = choice ? choice.closest('form') : null;\n    if (!form) {\n        return;\n    }\n    const dialogue = form.closest('.modal-content');\n    const hidden = [...form.querySelectorAll(':scope > fieldset, :scope > .collapsible-actions')];\n    if (dialogue) {\n        hidden.push(...dialogue.querySelectorAll('.modal-footer [data-action=\"save\"]'));\n    }\n    hidden.forEach((element) => element.classList.add('d-none'));\n\n    choice.querySelector('[data-action=\"profilefield_brcpf-create\"]').addEventListener('click', () => {\n        hidden.forEach((element) => element.classList.remove('d-none'));\n        choice.classList.add('d-none');\n        const first = form.querySelector('input[name=\"shortname\"]');\n        if (first) {\n            first.focus();\n        }\n    });\n};\n"],"names":[],"mappings":""}
 \ No newline at end of file
 diff -ruN a/amd/src/new_field_choice.js b/amd/src/new_field_choice.js
 --- a/amd/src/new_field_choice.js	1970-01-01 00:00:00.000000000 +0000
-+++ b/amd/src/new_field_choice.js	2026-12-12 19:21:42.048641070 +0000
++++ b/amd/src/new_field_choice.js	2026-12-12 19:53:06.104682581 +0000
 @@ -0,0 +1,53 @@
 +// This file is part of Moodle - http://moodle.org/
 +//
@@ -176,7 +204,7 @@ diff -ruN a/amd/src/new_field_choice.js b/amd/src/new_field_choice.js
 +};
 diff -ruN a/classes/converter.php b/classes/converter.php
 --- a/classes/converter.php	1970-01-01 00:00:00.000000000 +0000
-+++ b/classes/converter.php	2026-12-12 19:21:42.048723155 +0000
++++ b/classes/converter.php	2026-12-12 19:53:06.104747903 +0000
 @@ -0,0 +1,171 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -349,9 +377,203 @@ diff -ruN a/classes/converter.php b/classes/converter.php
 +        \core\event\user_info_field_updated::create_from_field($field)->trigger();
 +    }
 +}
+diff -ruN a/classes/duplicates.php b/classes/duplicates.php
+--- a/classes/duplicates.php	1970-01-01 00:00:00.000000000 +0000
++++ b/classes/duplicates.php	2026-12-12 19:53:06.104804991 +0000
+@@ -0,0 +1,105 @@
++<?php
++// This file is part of Moodle - https://moodle.org/
++//
++// Moodle is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// Moodle is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
++
++namespace profilefield_brcpf;
++
++/**
++ * Finds and clears CPFs stored in more than one account.
++ *
++ * While a CPF is repeated, the form refuses it for every one of these accounts
++ * ("CPF already exists"), so none of them can save the profile, and there is no
++ * way to know automatically who owns it. Clearing removes the stored CPF from all
++ * of them (the accounts are kept); each person types the CPF again and the form
++ * accepts it only for the first one.
++ *
++ * @package   profilefield_brcpf
++ * @copyright 2026 Thiago Serrao
++ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
++ */
++class duplicates {
++    /**
++     * Groups of accounts (not deleted) that store the same CPF in the field.
++     *
++     * Values are compared by their digits, so "529.982.247-25" and "52998224725"
++     * are the same CPF. Empty values are ignored.
++     *
++     * @param int $fieldid
++     * @return array [digits => [record with id, userid, data, username, firstname, lastname...]]
++     */
++    public static function find(int $fieldid): array {
++        global $DB;
++        $names = \core_user\fields::for_name()->get_sql('u', false, '', '', false)->selects;
++        $sql = "SELECT d.id, d.userid, d.data, u.username, {$names}
++                  FROM {user_info_data} d
++                  JOIN {user} u ON u.id = d.userid AND u.deleted = 0
++                 WHERE d.fieldid = :fieldid
++              ORDER BY d.userid";
++        $groups = [];
++        $rs = $DB->get_recordset_sql($sql, ['fieldid' => $fieldid]);
++        foreach ($rs as $record) {
++            $digits = cpf::normalize($record->data);
++            if ($digits !== '') {
++                $groups[$digits][] = $record;
++            }
++        }
++        $rs->close();
++        return array_filter($groups, fn($records) => count($records) > 1);
++    }
++
++    /**
++     * Clears the CPF from every account that shares it with another account.
++     *
++     * A value is deleted only if it is still the one that was found, so a CPF
++     * corrected in the meantime is kept. A "user updated" event is triggered for
++     * each account, so other plugins (such as one that copies the CPF elsewhere)
++     * can follow.
++     *
++     * @param int $fieldid
++     * @return int Number of accounts whose CPF was cleared.
++     */
++    public static function clear(int $fieldid): int {
++        global $DB;
++        $cleared = [];
++        $transaction = $DB->start_delegated_transaction();
++        foreach (self::find($fieldid) as $records) {
++            foreach ($records as $record) {
++                $select = 'id = :id AND ' . $DB->sql_compare_text('data', 255) . ' = ' . $DB->sql_compare_text(':data', 255);
++                if ($DB->record_exists_select('user_info_data', $select, ['id' => $record->id, 'data' => $record->data])) {
++                    $DB->delete_records_select('user_info_data', $select, ['id' => $record->id, 'data' => $record->data]);
++                    $cleared[] = (int) $record->userid;
++                }
++            }
++        }
++        $transaction->allow_commit();
++        foreach ($cleared as $userid) {
++            \core\event\user_updated::create_from_userid($userid)->trigger();
++        }
++        return count($cleared);
++    }
++
++    /**
++     * Hides most of a CPF: 52998224725 becomes ***.982.247-**.
++     *
++     * @param string $digits
++     * @return string
++     */
++    public static function mask(string $digits): string {
++        if (strlen($digits) !== 11) {
++            return '(' . strlen($digits) . ')';
++        }
++        return '***.' . substr($digits, 3, 3) . '.' . substr($digits, 6, 3) . '-**';
++    }
++}
+diff -ruN a/cli/clear_duplicates.php b/cli/clear_duplicates.php
+--- a/cli/clear_duplicates.php	1970-01-01 00:00:00.000000000 +0000
++++ b/cli/clear_duplicates.php	2026-12-12 19:53:06.104861441 +0000
+@@ -0,0 +1,81 @@
++<?php
++// This file is part of Moodle - https://moodle.org/
++//
++// Moodle is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// Moodle is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
++
++/**
++ * Lists, and with --execute clears, CPFs stored in more than one account.
++ *
++ * @package   profilefield_brcpf
++ * @copyright 2026 Thiago Serrao
++ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
++ */
++
++define('CLI_SCRIPT', true);
++
++require(__DIR__ . '/../../../../../config.php');
++require_once($CFG->libdir . '/clilib.php');
++
++use profilefield_brcpf\duplicates;
++
++[$options, $unrecognized] = cli_get_params(
++    ['field' => '', 'execute' => false, 'help' => false],
++    ['h' => 'help']
++);
++
++if ($unrecognized) {
++    cli_error(get_string('cliunknowoption', 'core_admin', implode("\n  ", $unrecognized)));
++}
++
++if ($options['help'] || $options['field'] === '') {
++    echo "Lists the CPFs stored in more than one account and, with --execute, clears
++the CPF from all of these accounts (the accounts are kept). Each person types the
++CPF again; the form accepts it only for the first one.
++
++Usage:
++    php user/profile/field/brcpf/cli/clear_duplicates.php --field=cpf [--execute]
++
++Options:
++    --field    short name of the profile field
++    --execute  clear the repeated CPFs; without it nothing is written
++    -h, --help this help
++
++";
++    exit(0);
++}
++
++$field = $DB->get_record('user_info_field', ['shortname' => $options['field']]);
++if (!$field) {
++    cli_error(get_string('converter_nofield', 'profilefield_brcpf'));
++}
++
++$groups = duplicates::find($field->id);
++if (!$groups) {
++    cli_writeln(get_string('dup_none', 'profilefield_brcpf'));
++    exit(0);
++}
++cli_writeln('cpf;userid;username');
++$total = 0;
++foreach ($groups as $digits => $records) {
++    foreach ($records as $record) {
++        cli_writeln(duplicates::mask((string) $digits) . ";{$record->userid};{$record->username}");
++        $total++;
++    }
++}
++cli_writeln("Accounts: {$total}");
++if (!$options['execute']) {
++    cli_writeln('Nothing was changed. Run again with --execute to clear these CPFs.');
++    exit(0);
++}
++cli_writeln(get_string('dup_done', 'profilefield_brcpf', duplicates::clear($field->id)));
 diff -ruN a/cli/convert_field.php b/cli/convert_field.php
 --- a/cli/convert_field.php	1970-01-01 00:00:00.000000000 +0000
-+++ b/cli/convert_field.php	2026-12-12 19:21:42.048778436 +0000
++++ b/cli/convert_field.php	2026-12-12 19:53:06.104874088 +0000
 @@ -0,0 +1,94 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -449,8 +671,8 @@ diff -ruN a/cli/convert_field.php b/cli/convert_field.php
 +}
 diff -ruN a/convert.php b/convert.php
 --- a/convert.php	1970-01-01 00:00:00.000000000 +0000
-+++ b/convert.php	2026-12-12 19:21:42.048393598 +0000
-@@ -0,0 +1,147 @@
++++ b/convert.php	2026-12-12 19:53:06.104478181 +0000
+@@ -0,0 +1,197 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
 +//
@@ -478,6 +700,7 @@ diff -ruN a/convert.php b/convert.php
 +require(__DIR__ . '/../../../../config.php');
 +
 +use profilefield_brcpf\converter;
++use profilefield_brcpf\duplicates;
 +
 +$action = optional_param('action', '', PARAM_ALPHA);
 +$fieldid = optional_param('fieldid', 0, PARAM_INT);
@@ -522,6 +745,52 @@ diff -ruN a/convert.php b/convert.php
 +        );
 +    }
 +
++    if ($action === 'clearduplicates' && $posted && confirm_sesskey()) {
++        $count = duplicates::clear($field->id);
++        redirect(
++            $baseurl,
++            get_string('dup_done', 'profilefield_brcpf', $count),
++            null,
++            \core\output\notification::NOTIFY_SUCCESS
++        );
++    }
++
++    if ($action === 'duplicates') {
++        $groups = duplicates::find($field->id);
++        echo $OUTPUT->header();
++        echo $OUTPUT->heading(get_string('dup_heading', 'profilefield_brcpf', $fieldname));
++        if (!$groups) {
++            echo $OUTPUT->notification(get_string('dup_none', 'profilefield_brcpf'), 'success', false);
++            echo $OUTPUT->continue_button($baseurl);
++            echo $OUTPUT->footer();
++            exit;
++        }
++        echo html_writer::tag('p', get_string('dup_intro', 'profilefield_brcpf'));
++        $table = new html_table();
++        $table->attributes['class'] = 'generaltable w-auto';
++        $table->head = [get_string('dup_cpf', 'profilefield_brcpf'), get_string('dup_accounts', 'profilefield_brcpf')];
++        $total = 0;
++        foreach ($groups as $digits => $records) {
++            $accounts = [];
++            foreach ($records as $record) {
++                $accounts[] = html_writer::link(
++                    new moodle_url('/user/profile.php', ['id' => $record->userid]),
++                    fullname($record)
++                ) . ' (' . s($record->username) . ')';
++                $total++;
++            }
++            $table->data[] = [duplicates::mask((string) $digits), implode('<br>', $accounts)];
++        }
++        echo html_writer::table($table);
++        echo $OUTPUT->confirm(
++            get_string('dup_confirm', 'profilefield_brcpf', $total),
++            new moodle_url($baseurl, ['action' => 'clearduplicates', 'fieldid' => $field->id, 'confirm' => 1]),
++            $baseurl
++        );
++        echo $OUTPUT->footer();
++        exit;
++    }
++
 +    if ($action === 'preview' && $field->datatype === 'text') {
 +        $preview = converter::preview($field->id);
 +        echo $OUTPUT->header();
@@ -559,24 +828,24 @@ diff -ruN a/convert.php b/convert.php
 +echo html_writer::tag('p', get_string('convert_intro', 'profilefield_brcpf'));
 +
 +/**
-+ * Prints a list of fields, each with one action button.
++ * Prints a list of fields, each with its action buttons.
 + *
 + * @param array $fields Field records.
-+ * @param string $action Action parameter.
-+ * @param string $label Button label.
++ * @param array $actions [action parameter => button label]
 + * @param moodle_url $baseurl
 + */
-+function profilefield_brcpf_field_list(array $fields, string $action, string $label, moodle_url $baseurl): void {
++function profilefield_brcpf_field_list(array $fields, array $actions, moodle_url $baseurl): void {
 +    global $OUTPUT;
 +    $table = new html_table();
 +    $table->attributes['class'] = 'generaltable w-auto';
 +    $table->head = [get_string('profilename', 'admin'), get_string('profileshortname', 'admin'), ''];
 +    foreach ($fields as $field) {
-+        $table->data[] = [
-+            format_string($field->name),
-+            s($field->shortname),
-+            $OUTPUT->single_button(new moodle_url($baseurl, ['action' => $action, 'fieldid' => $field->id]), $label, 'get'),
-+        ];
++        $buttons = '';
++        foreach ($actions as $action => $label) {
++            $url = new moodle_url($baseurl, ['action' => $action, 'fieldid' => $field->id]);
++            $buttons .= $OUTPUT->single_button($url, $label, 'get', ['class' => 'singlebutton d-inline-block me-2']);
++        }
++        $table->data[] = [format_string($field->name), s($field->shortname), $buttons];
 +    }
 +    echo html_writer::table($table);
 +}
@@ -584,7 +853,7 @@ diff -ruN a/convert.php b/convert.php
 +echo $OUTPUT->heading(get_string('convert_textfields', 'profilefield_brcpf'), 3);
 +$textfields = converter::convertible_fields();
 +if ($textfields) {
-+    profilefield_brcpf_field_list($textfields, 'preview', get_string('convert_simulate', 'profilefield_brcpf'), $baseurl);
++    profilefield_brcpf_field_list($textfields, ['preview' => get_string('convert_simulate', 'profilefield_brcpf')], $baseurl);
 +} else {
 +    echo html_writer::tag('p', get_string('convert_notext', 'profilefield_brcpf'));
 +}
@@ -592,15 +861,18 @@ diff -ruN a/convert.php b/convert.php
 +echo $OUTPUT->heading(get_string('convert_cpffields', 'profilefield_brcpf'), 3);
 +$cpffields = converter::cpf_fields();
 +if ($cpffields) {
-+    profilefield_brcpf_field_list($cpffields, 'totext', get_string('revert', 'profilefield_brcpf'), $baseurl);
++    profilefield_brcpf_field_list($cpffields, [
++        'duplicates' => get_string('dup_button', 'profilefield_brcpf'),
++        'totext' => get_string('revert', 'profilefield_brcpf'),
++    ], $baseurl);
 +} else {
 +    echo html_writer::tag('p', get_string('converter_nobrcpf', 'profilefield_brcpf'));
 +}
 +
 +echo $OUTPUT->footer();
 diff -ruN a/define.class.php b/define.class.php
---- a/define.class.php	2026-12-12 19:21:42.046784043 +0000
-+++ b/define.class.php	2026-12-12 19:21:42.048333987 +0000
+--- a/define.class.php	2026-12-12 19:53:06.101950977 +0000
++++ b/define.class.php	2026-12-12 19:53:06.104450582 +0000
 @@ -30,6 +30,66 @@
   * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
   */
@@ -669,9 +941,9 @@ diff -ruN a/define.class.php b/define.class.php
       * Adds the default-value input to the field-settings form.
       *
 diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
---- a/lang/en/profilefield_brcpf.php	2026-12-12 19:21:42.046838257 +0000
-+++ b/lang/en/profilefield_brcpf.php	2026-12-12 19:21:42.048867272 +0000
-@@ -22,9 +22,32 @@
+--- a/lang/en/profilefield_brcpf.php	2026-12-12 19:53:06.102307835 +0000
++++ b/lang/en/profilefield_brcpf.php	2026-12-12 19:53:06.104946057 +0000
+@@ -22,9 +22,40 @@
   * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
   */
  
@@ -688,6 +960,14 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
 +$string['converter_notbrcpf'] = 'Only CPF input fields can be switched back to text. This field is of type "{$a}".';
 +$string['converter_nottext'] = 'Only text fields can be converted to CPF input. This field is of type "{$a}".';
  $string['cpfexists'] = 'CPF already exists';
++$string['dup_accounts'] = 'Accounts';
++$string['dup_button'] = 'Repeated CPFs';
++$string['dup_confirm'] = 'Clear the CPF of these {$a} accounts? The accounts are kept, but the cleared CPFs cannot be brought back. If the field is required, Moodle asks each person for the CPF at the next login.';
++$string['dup_cpf'] = 'CPF';
++$string['dup_done'] = 'The CPF was cleared from {$a} accounts.';
++$string['dup_heading'] = 'Repeated CPFs in {$a}';
++$string['dup_intro'] = 'The same CPF is stored in more than one account. While it is repeated, the form refuses it for every one of these accounts ("CPF already exists"), so none of these people can save their profile, and there is no way to know automatically who owns the CPF. Clearing removes the CPF from all these accounts; each person types it again and the form accepts it only for the first one. If the other person is the real owner, they contact support.';
++$string['dup_none'] = 'No CPF is stored in more than one account.';
  $string['invalidcpf'] = 'Invalid CPF';
 +$string['newfield_convertbutton'] = 'Convert an existing field';
 +$string['newfield_createbutton'] = 'Create a new CPF input field';
@@ -704,7 +984,7 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
  $string['privacy:metadata'] = 'The CPF profile field stores CPF values in the Moodle user profile subsystem.';
  $string['privacy:metadata:cpf:data'] = 'The user\'s CPF value.';
  $string['privacy:metadata:cpf:dataformat'] = 'The format used to store the CPF value.';
-@@ -32,3 +55,6 @@
+@@ -32,3 +63,6 @@
  $string['privacy:metadata:cpf:tableexplanation'] = 'CPF values entered by users in this profile field.';
  $string['privacy:metadata:cpf:userid'] = 'The ID of the user whose CPF is stored.';
  $string['requirevalidation'] = 'Require CPF validation';
@@ -712,9 +992,9 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
 +$string['revert_confirm'] = 'Switch the field {$a} back to a text field? The values currently stored are kept, but CPF validation and the mask stop working on this field. Values that other plugins changed or deleted after the conversion are not brought back.';
 +$string['revert_done'] = 'The field {$a} is a text field again.';
 diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.php
---- a/lang/pt_br/profilefield_brcpf.php	2026-12-12 19:21:42.046857974 +0000
-+++ b/lang/pt_br/profilefield_brcpf.php	2026-12-12 19:21:42.048891337 +0000
-@@ -22,9 +22,32 @@
+--- a/lang/pt_br/profilefield_brcpf.php	2026-12-12 19:53:06.102373186 +0000
++++ b/lang/pt_br/profilefield_brcpf.php	2026-12-12 19:53:06.104975419 +0000
+@@ -22,9 +22,40 @@
   * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
   */
  
@@ -731,6 +1011,14 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
 +$string['converter_notbrcpf'] = 'Só campos do tipo Campo de CPF podem voltar para texto. Este campo é do tipo "{$a}".';
 +$string['converter_nottext'] = 'Só campos de texto podem ser convertidos para Campo de CPF. Este campo é do tipo "{$a}".';
  $string['cpfexists'] = 'CPF já existe';
++$string['dup_accounts'] = 'Contas';
++$string['dup_button'] = 'CPFs repetidos';
++$string['dup_confirm'] = 'Apagar o CPF destas {$a} contas? As contas continuam existindo, mas os CPFs apagados não voltam. Se o campo for obrigatório, o Moodle pede o CPF a cada pessoa no próximo acesso.';
++$string['dup_cpf'] = 'CPF';
++$string['dup_done'] = 'O CPF foi apagado de {$a} contas.';
++$string['dup_heading'] = 'CPFs repetidos em {$a}';
++$string['dup_intro'] = 'O mesmo CPF está guardado em mais de uma conta. Enquanto ele estiver repetido, o formulário o recusa para todas essas contas ("CPF já existe"): nenhuma dessas pessoas consegue salvar o perfil, e não há como saber automaticamente quem é o dono. Apagar tira o CPF de todas essas contas; cada pessoa digita de novo e o formulário só aceita para a primeira. Se a outra for a dona verdadeira, ela procura o atendimento.';
++$string['dup_none'] = 'Nenhum CPF está guardado em mais de uma conta.';
  $string['invalidcpf'] = 'CPF inválido';
 +$string['newfield_convertbutton'] = 'Converter um campo existente';
 +$string['newfield_createbutton'] = 'Criar um Campo de CPF novo';
@@ -747,7 +1035,7 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
  $string['privacy:metadata'] = 'O campo de perfil CPF armazena valores de CPF no subsistema de perfil de usuário do Moodle.';
  $string['privacy:metadata:cpf:data'] = 'O CPF do usuário.';
  $string['privacy:metadata:cpf:dataformat'] = 'O formato usado para armazenar o CPF.';
-@@ -32,3 +55,6 @@
+@@ -32,3 +63,6 @@
  $string['privacy:metadata:cpf:tableexplanation'] = 'Valores de CPF informados pelos usuários neste campo de perfil.';
  $string['privacy:metadata:cpf:userid'] = 'O ID do usuário cujo CPF está armazenado.';
  $string['requirevalidation'] = 'Exige validação do CPF';
@@ -756,7 +1044,7 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
 +$string['revert_done'] = 'O campo {$a} voltou a ser de texto.';
 diff -ruN a/tests/converter_test.php b/tests/converter_test.php
 --- a/tests/converter_test.php	1970-01-01 00:00:00.000000000 +0000
-+++ b/tests/converter_test.php	2026-12-12 19:21:42.048918446 +0000
++++ b/tests/converter_test.php	2026-12-12 19:53:06.104998492 +0000
 @@ -0,0 +1,190 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -950,7 +1238,7 @@ diff -ruN a/tests/converter_test.php b/tests/converter_test.php
 +}
 diff -ruN a/tests/define_test.php b/tests/define_test.php
 --- a/tests/define_test.php	1970-01-01 00:00:00.000000000 +0000
-+++ b/tests/define_test.php	2026-12-12 19:21:42.048935729 +0000
++++ b/tests/define_test.php	2026-12-12 19:53:06.105011501 +0000
 @@ -0,0 +1,79 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -1031,19 +1319,135 @@ diff -ruN a/tests/define_test.php b/tests/define_test.php
 +        $this->assertStringNotContainsString('profilefield_brcpf/new_field_choice', $PAGE->requires->get_end_code());
 +    }
 +}
+diff -ruN a/tests/duplicates_test.php b/tests/duplicates_test.php
+--- a/tests/duplicates_test.php	1970-01-01 00:00:00.000000000 +0000
++++ b/tests/duplicates_test.php	2026-12-12 19:53:06.105022493 +0000
+@@ -0,0 +1,112 @@
++<?php
++// This file is part of Moodle - https://moodle.org/
++//
++// Moodle is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// Moodle is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
++
++namespace profilefield_brcpf;
++
++/**
++ * Tests for finding and clearing CPFs stored in more than one account.
++ *
++ * @package   profilefield_brcpf
++ * @copyright 2026 Thiago Serrao
++ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
++ */
++#[\PHPUnit\Framework\Attributes\CoversClass(duplicates::class)]
++final class duplicates_test extends \advanced_testcase {
++    /** @var \stdClass CPF input field. */
++    private \stdClass $field;
++
++    protected function setUp(): void {
++        parent::setUp();
++        $this->resetAfterTest();
++        $this->field = $this->getDataGenerator()->create_custom_profile_field([
++            'datatype' => 'brcpf', 'shortname' => 'cpf', 'name' => 'CPF', 'param1' => 1,
++        ]);
++    }
++
++    /**
++     * Creates a user with the given value stored in the field.
++     *
++     * @param string $value
++     * @return int
++     */
++    private function user_with_cpf(string $value): int {
++        global $DB;
++        $user = $this->getDataGenerator()->create_user();
++        $DB->insert_record('user_info_data', (object) [
++            'userid' => $user->id, 'fieldid' => $this->field->id, 'data' => $value, 'dataformat' => 0,
++        ]);
++        return (int) $user->id;
++    }
++
++    /**
++     * Reads the stored value (null when there is none).
++     *
++     * @param int $userid
++     * @return string|null
++     */
++    private function stored(int $userid): ?string {
++        global $DB;
++        $value = $DB->get_field('user_info_data', 'data', ['userid' => $userid, 'fieldid' => $this->field->id]);
++        return $value === false ? null : $value;
++    }
++
++    public function test_find_groups_by_digits_and_ignores_unique_empty_and_deleted(): void {
++        $a = $this->user_with_cpf('529.982.247-25');
++        $b = $this->user_with_cpf('52998224725');
++        $this->user_with_cpf('11144477735');
++        $this->user_with_cpf('');
++        $this->user_with_cpf('');
++        $deleted = $this->user_with_cpf('11144477735');
++        delete_user(\core_user::get_user($deleted));
++
++        $groups = duplicates::find((int) $this->field->id);
++
++        $this->assertSame(['52998224725'], array_map('strval', array_keys($groups)));
++        $this->assertEqualsCanonicalizing([$a, $b], array_map(fn($r) => (int) $r->userid, $groups['52998224725']));
++    }
++
++    public function test_clear_removes_cpf_from_every_account_in_the_group_only(): void {
++        $a = $this->user_with_cpf('529.982.247-25');
++        $b = $this->user_with_cpf('52998224725');
++        $c = $this->user_with_cpf('01234567890');
++        $d = $this->user_with_cpf('012.345.678-90');
++        $unique = $this->user_with_cpf('11144477735');
++        $sink = $this->redirectEvents();
++
++        $this->assertSame(4, duplicates::clear((int) $this->field->id));
++
++        foreach ([$a, $b, $c, $d] as $userid) {
++            $this->assertNull($this->stored($userid));
++            $this->assertNotFalse(\core_user::get_user($userid), 'The account itself is kept.');
++        }
++        $this->assertSame('11144477735', $this->stored($unique));
++        $updated = array_filter($sink->get_events(), fn($e) => $e instanceof \core\event\user_updated);
++        $this->assertEqualsCanonicalizing([$a, $b, $c, $d], array_map(fn($e) => (int) $e->relateduserid, array_values($updated)));
++        $this->assertSame([], duplicates::find((int) $this->field->id));
++    }
++
++    public function test_clear_without_duplicates_changes_nothing(): void {
++        $user = $this->user_with_cpf('52998224725');
++
++        $this->assertSame(0, duplicates::clear((int) $this->field->id));
++        $this->assertSame('52998224725', $this->stored($user));
++    }
++
++    public function test_mask(): void {
++        $this->assertSame('***.982.247-**', duplicates::mask('52998224725'));
++        $this->assertSame('(9)', duplicates::mask('143890020'));
++    }
++}
 diff -ruN a/version.php b/version.php
---- a/version.php	2026-12-12 19:21:42.046931426 +0000
-+++ b/version.php	2026-12-12 19:21:42.048410013 +0000
+--- a/version.php	2026-12-12 19:53:06.102936063 +0000
++++ b/version.php	2026-12-12 19:53:06.104489679 +0000
 @@ -24,9 +24,9 @@
  
  defined('MOODLE_INTERNAL') || die();
  
 -$plugin->version    = 2026121200;
-+$plugin->version    = 2026121203;
++$plugin->version    = 2026121204;
  $plugin->requires   = 2024100700;  // Moodle 4.5.
 -$plugin->supported  = [405, 502];
 +$plugin->supported  = [405, 503];
  $plugin->component  = 'profilefield_brcpf';
  $plugin->maturity   = MATURITY_STABLE;
 -$plugin->release    = '2.1.2';
-+$plugin->release    = '2.2.2';
++$plugin->release    = '2.3.0';
