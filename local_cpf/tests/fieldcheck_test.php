@@ -36,7 +36,7 @@ final class fieldcheck_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->getDataGenerator()->create_custom_profile_field(array_merge([
             'datatype' => 'text', 'shortname' => 'cpf', 'name' => 'CPF',
-            'required' => 1, 'locked' => 0, 'visible' => PROFILE_VISIBLE_ALL, 'param2' => 14,
+            'required' => 1, 'locked' => 0, 'visible' => PROFILE_VISIBLE_PRIVATE, 'param2' => 14,
         ], $options));
     }
 
@@ -56,6 +56,26 @@ final class fieldcheck_test extends \advanced_testcase {
         $this->create_field(['required' => 0, 'locked' => 1, 'visible' => PROFILE_VISIBLE_NONE]);
 
         $this->assertEqualsCanonicalizing(['required', 'locked', 'visible'], array_keys(fieldcheck::problems()));
+    }
+
+    public function test_field_visible_to_everyone_is_reported(): void {
+        $this->create_field(['visible' => PROFILE_VISIBLE_ALL]);
+
+        $this->assertSame(['public'], array_keys(fieldcheck::problems()));
+        $this->assertFalse(fieldcheck::blocks_sync());
+    }
+
+    public function test_non_text_field_is_reported_and_blocks_sync(): void {
+        $this->create_field(['datatype' => 'menu', 'param1' => "a\nb"]);
+
+        $this->assertArrayHasKey('datatype', fieldcheck::problems());
+        $this->assertTrue(fieldcheck::blocks_sync());
+    }
+
+    public function test_short_maxlength_blocks_sync(): void {
+        $this->create_field(['param2' => 11]);
+
+        $this->assertTrue(fieldcheck::blocks_sync());
     }
 
     public function test_missing_field_is_reported(): void {

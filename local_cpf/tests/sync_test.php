@@ -171,6 +171,63 @@ final class sync_test extends \advanced_testcase {
         $this->assertNull($this->get_cpf($second->id));
     }
 
+    public function test_dry_run_predicts_duplicates_like_execution(): void {
+        $first = $this->create_plain_user();
+        $second = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, '11144477735');
+        $this->set_cpf_raw($second->id, '111.444.777-35');
+
+        $counts = sync::process_all(true);
+
+        $this->assertSame([sync::STATUS_SYNCED => 1, sync::STATUS_CLEARED_DUPLICATE => 1], $counts);
+        $this->assertSame('', $this->get_idnumber($first->id));
+        $this->assertSame('111.444.777-35', $this->get_cpf($second->id));
+    }
+
+    public function test_short_maxlength_blocks_sync(): void {
+        global $DB;
+        $DB->set_field('user_info_field', 'param2', 11, ['id' => $this->field->id]);
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '529.982.247');
+
+        $this->assertSame(sync::STATUS_MISCONFIGURED, sync::process_user($user->id));
+
+        $this->assertSame('529.982.247', $this->get_cpf($user->id));
+    }
+
+    public function test_non_text_field_blocks_sync(): void {
+        global $DB;
+        $DB->set_field('user_info_field', 'datatype', 'menu', ['id' => $this->field->id]);
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '123');
+
+        $this->assertSame(sync::STATUS_MISCONFIGURED, sync::process_user($user->id));
+        $this->assertSame([sync::STATUS_MISCONFIGURED => 1], sync::process_all());
+        $this->assertSame('123', $this->get_cpf($user->id));
+    }
+
+    public function test_cleared_cpf_is_logged_with_reason_and_without_cpf(): void {
+        $this->create_plain_user(['idnumber' => '52998224725']);
+        $invalid = $this->create_plain_user();
+        $duplicate = $this->create_plain_user();
+        $this->set_cpf_raw($invalid->id, '529.982.247');
+        $this->set_cpf_raw($duplicate->id, '52998224725');
+        $sink = $this->redirectEvents();
+
+        sync::process_user($invalid->id);
+        sync::process_user($duplicate->id);
+        sync::process_user($invalid->id, true);
+
+        $events = array_values(array_filter($sink->get_events(),
+            fn($e) => $e instanceof \local_cpf\event\cpf_cleared));
+        $this->assertCount(2, $events);
+        $this->assertSame($invalid->id, (int) $events[0]->relateduserid);
+        $this->assertSame('invalid', $events[0]->other['reason']);
+        $this->assertSame('duplicate', $events[1]->other['reason']);
+        $this->assertStringNotContainsString('529', json_encode($events[0]->get_data()));
+        $this->assertStringNotContainsString('529', $events[0]->get_description());
+    }
+
     public function test_cpf_of_deleted_user_is_not_a_duplicate(): void {
         $old = $this->create_plain_user(['idnumber' => '52998224725']);
         delete_user($old);
@@ -247,6 +304,15 @@ final class sync_test extends \advanced_testcase {
         ])->trigger();
 
         $this->assertSame('52998224725', $this->get_idnumber($user->id));
+    }
+
+    public function test_error_description_hides_query_parameters(): void {
+        $e = new \dml_write_exception('dmlwriteexception', 'UPDATE {user} SET idnumber = ?', ['52998224725']);
+
+        $description = observer::describe_error($e);
+
+        $this->assertStringNotContainsString('52998224725', $description);
+        $this->assertStringContainsString('dml_write_exception', $description);
     }
 
     public function test_scheduled_task_processes_all_users(): void {
