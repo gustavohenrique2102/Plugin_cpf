@@ -146,8 +146,8 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 - [x] `local_cpf` 0.3.4: espelho do campo no `idnumber`, conferência só no campo, CPF repetido apagado de todas as contas, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
 - [x] `profilefield_brcpf` 2.2.1: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
 - [x] Script do WhatsApp com +55, cursor, `/user/edit.php` e Cancelar (5 cenários testados no navegador)
-- [x] 74 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
-- [x] **23 cenários no navegador, no 5.0 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
+- [x] 76 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12, no 5.2.6+ (versão de produção) e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
+- [x] **23 cenários no navegador, no 5.0, no 5.2 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
 - [x] Padrão de código do Moodle (phpcs `moodle-extra`) sem pendências nos arquivos nossos
 - [x] Material para o autor do brcpf em duas partes, com os patches verificados sobre o código original
 
@@ -164,7 +164,7 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 - [ ] Enviar as duas partes ao autor do brcpf ([correcao-brcpf.md](correcao-brcpf.md)).
 
 **Limitações conhecidas:**
-- 5.1 e 5.2 não foram testados nesta versão, só no 5.0 e no 5.3. A auditoria testou a versão anterior no 5.1 e no 5.2.
+- O 5.1 não foi testado nesta versão (só 5.0, 5.2 e 5.3). A auditoria testou a versão anterior no 5.1.
 - A checagem de repetidos do brcpf considera dados que sobraram de contas excluídas (raro: o Moodle apaga esses dados ao excluir a conta); o espelho os ignora.
 - Criação de usuário por web service não passa pela validação do brcpf. O `local_cpf` limpa depois.
 - Com a sincronização automática ligada, quem não tem CPF (inclusive o administrador) fica com o `idnumber` vazio: é o espelho.
@@ -175,7 +175,7 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 
 ## 10. Como testar localmente
 
-PHP 8.3, PostgreSQL 16 para o 5.0 e PostgreSQL 17 para o 5.3, locale `en_AU.UTF-8`, `max_input_vars=5000`.
+PHP 8.3, PostgreSQL 16 para o 5.0 e PostgreSQL 17 para o 5.2 e o 5.3, locale `en_AU.UTF-8`, `max_input_vars=5000`.
 
 ```bash
 # Plugins em user/profile/field/brcpf e local/cpf (5.1+: dentro de public/)
