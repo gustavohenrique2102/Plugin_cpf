@@ -6,6 +6,8 @@ services (`core_user_get_users`, `core_user_get_users_by_field`), relatórios e 
 
 Nenhum arquivo do Moodle é alterado.
 
+> Escopo, decisões, o que foi feito e o que falta: veja [docs/CONTEXTO.md](docs/CONTEXTO.md).
+
 ## O que o plugin faz
 
 | Momento | O que acontece |
