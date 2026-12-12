@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['cpfchanged'] = 'O CPF mudou enquanto era conferido.';
 $string['enabled'] = 'Ativar sincronização automática';
 $string['enabled_desc'] = 'Quando ligada, o idnumber é atualizado no cadastro, na edição do perfil, no login e na tarefa agendada diária. Vem desligada na instalação: rode antes a simulação e a execução pela linha de comando (local/cpf/cli/sync.php) e só depois ligue.';
 $string['event_cpf_cleared'] = 'CPF apagado';

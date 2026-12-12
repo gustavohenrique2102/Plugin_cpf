@@ -32,8 +32,11 @@ O `idnumber` não tem vida própria: ele só repete o campo CPF.
   "CPF já cadastrado" e procura o atendimento. A simulação lista cada caso (`cleared_duplicate`).
 - Cuidado com integrações: uma conta criada por web service com o CPF de outra pessoa (o web
   service não passa pelo formulário) faz o CPF da conta verdadeira ser apagado também.
-- Gravações concorrentes: se o usuário corrigir o CPF enquanto o plugin processa, o CPF corrigido
-  não é apagado; o campo e o `idnumber` são apagados juntos, numa transação.
+- Um grupo de contas com o mesmo CPF é apagado **de uma vez**, numa transação: se o processamento
+  for interrompido, nunca sobra uma conta do grupo com o CPF.
+- Gravações concorrentes: as gravações só acontecem se o CPF ainda for o que foi conferido (a
+  condição vai na própria gravação). Se alguém corrigir o CPF no meio, nada daquele grupo é
+  apagado e a conta é conferida de novo.
 - **Quando roda:** no cadastro, na edição do perfil, no login e numa tarefa agendada diária (3h17),
   **depois que a sincronização automática é ligada**. Ela vem desligada na instalação. O comando
   `local/cpf/cli/sync.php` funciona sempre.

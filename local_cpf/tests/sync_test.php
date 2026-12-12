@@ -35,6 +35,9 @@ final class sync_test extends \advanced_testcase {
         require_once($CFG->dirroot . '/user/profile/lib.php');
         require_once($CFG->dirroot . '/user/lib.php');
         $this->resetAfterTest();
+        // Sem a transação do PHPUnit, como em produção: os observadores (internal = false)
+        // rodam na hora, e a reversão da limpeza de um grupo é aplicada de verdade.
+        $this->preventResetByRollback();
         set_config('enabled', 1, 'local_cpf');
         $this->field = $this->getDataGenerator()->create_custom_profile_field([
             'datatype' => 'brcpf',
@@ -496,7 +499,7 @@ final class sync_test extends \advanced_testcase {
         $stale = $DB->get_record('user_info_data', ['userid' => $user->id, 'fieldid' => $this->field->id]);
         $DB->set_field('user_info_data', 'data', '52998224725', ['id' => $stale->id]);
 
-        $this->assertFalse(sync::clear($stale, $this->field, 'invalid'));
+        $this->assertFalse(sync::clear_group([$stale], $this->field, 'invalid'));
 
         $this->assertSame('52998224725', $this->get_cpf($user->id));
         $this->assertSame('11144477735', $this->get_idnumber($user->id));
@@ -508,7 +511,7 @@ final class sync_test extends \advanced_testcase {
         $this->set_cpf_raw($user->id, '529.982.247');
         $data = $DB->get_record('user_info_data', ['userid' => $user->id, 'fieldid' => $this->field->id]);
 
-        $this->assertTrue(sync::clear($data, $this->field, 'invalid'));
+        $this->assertTrue(sync::clear_group([$data], $this->field, 'invalid'));
 
         $this->assertNull($this->get_cpf($user->id));
         $this->assertSame('', $this->get_idnumber($user->id));
@@ -529,5 +532,89 @@ final class sync_test extends \advanced_testcase {
         // Duas leituras por usuário (usuário e CPF) mais algumas fixas; consultar as
         // outras contas uma vez por usuário daria três por usuário.
         $this->assertLessThanOrEqual(2 * 20 + 15, $DB->perf_get_reads() - $reads);
+    }
+
+    public function test_interrupted_batch_never_leaves_part_of_a_repeated_group(): void {
+        $first = $this->create_plain_user();
+        $second = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, '52998224725');
+        $this->set_cpf_raw($second->id, '529.982.247-25');
+
+        // Interrompe o lote logo depois de processar a primeira conta.
+        try {
+            sync::process_all(false, function (): void {
+                throw new \RuntimeException('interrompido');
+            });
+        } catch (\RuntimeException $e) {
+            $this->assertSame('interrompido', $e->getMessage());
+        }
+
+        // O grupo inteiro foi apagado junto, já na primeira conta.
+        $this->assertNull($this->get_cpf($first->id));
+        $this->assertNull($this->get_cpf($second->id));
+    }
+
+    public function test_batch_reports_every_member_of_a_cleared_group(): void {
+        $first = $this->create_plain_user();
+        $second = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, '52998224725');
+        $this->set_cpf_raw($second->id, '52998224725');
+
+        $executed = [];
+        sync::process_all(false, function (int $userid, string $status) use (&$executed): void {
+            $executed[$userid] = $status;
+        });
+
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, $executed[$first->id]);
+        $this->assertSame(sync::STATUS_CLEARED_DUPLICATE, $executed[$second->id]);
+    }
+
+    public function test_group_is_not_cleared_if_one_member_changed_meanwhile(): void {
+        global $DB;
+        $first = $this->create_plain_user(['idnumber' => '52998224725']);
+        $second = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, '52998224725');
+        $this->set_cpf_raw($second->id, '52998224725');
+        $records = array_values($DB->get_records('user_info_data', ['fieldid' => $this->field->id], 'userid'));
+        // A segunda conta corrigiu o CPF depois da leitura.
+        $DB->set_field('user_info_data', 'data', '11144477735', ['id' => $records[1]->id]);
+
+        $this->assertFalse(sync::clear_group($records, $this->field, 'duplicate'));
+
+        // Nada do grupo foi apagado: nem a primeira conta.
+        $this->assertSame('52998224725', $this->get_cpf($first->id));
+        $this->assertSame('52998224725', $this->get_idnumber($first->id));
+        $this->assertSame('11144477735', $this->get_cpf($second->id));
+    }
+
+    public function test_idnumber_is_not_written_from_a_cpf_that_changed_meanwhile(): void {
+        global $DB;
+        $user = $this->create_plain_user(['idnumber' => '11144477735']);
+        $this->set_cpf_raw($user->id, '52998224725');
+        $stale = $DB->get_record('user_info_data', ['userid' => $user->id, 'fieldid' => $this->field->id]);
+        $DB->set_field('user_info_data', 'data', '11144477735', ['id' => $stale->id]);
+
+        sync::set_idnumber((int) $user->id, '52998224725', $stale, $this->field);
+
+        $this->assertSame('11144477735', $this->get_idnumber($user->id));
+    }
+
+    public function test_idnumber_is_not_cleared_if_a_cpf_was_typed_meanwhile(): void {
+        $user = $this->create_plain_user(['idnumber' => '52998224725']);
+        $this->set_cpf_raw($user->id, '52998224725');
+
+        // A leitura não tinha CPF (null), mas agora há.
+        sync::set_idnumber((int) $user->id, '', null, $this->field);
+
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
+    }
+
+    public function test_observers_run_after_the_callers_transaction(): void {
+        $observers = \core\event\manager::get_all_observers();
+        foreach (['\\core\\event\\user_created', '\\core\\event\\user_updated', '\\core\\event\\user_loggedin'] as $event) {
+            $ours = array_filter($observers[$event] ?? [], fn($o) => str_starts_with($o->callable, '\\local_cpf\\'));
+            $this->assertCount(1, $ours, $event);
+            $this->assertFalse(reset($ours)->internal, $event);
+        }
     }
 }

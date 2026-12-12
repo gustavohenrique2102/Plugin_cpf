@@ -24,8 +24,14 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+// Com internal = false, o Moodle só chama estes observadores depois que a transação
+// de quem disparou o evento termina. Assim a limpeza do plugin, que tem a sua
+// própria transação, nunca desfaz nem é desfeita junto com o cadastro ou a importação.
 $observers = [
-    ['eventname' => '\core\event\user_created', 'callback' => '\local_cpf\observer::user_created'],
-    ['eventname' => '\core\event\user_updated', 'callback' => '\local_cpf\observer::user_updated'],
-    ['eventname' => '\core\event\user_loggedin', 'callback' => '\local_cpf\observer::user_loggedin'],
+    ['eventname' => '\core\event\user_created', 'callback' => '\local_cpf\observer::user_created',
+        'internal' => false],
+    ['eventname' => '\core\event\user_updated', 'callback' => '\local_cpf\observer::user_updated',
+        'internal' => false],
+    ['eventname' => '\core\event\user_loggedin', 'callback' => '\local_cpf\observer::user_loggedin',
+        'internal' => false],
 ];

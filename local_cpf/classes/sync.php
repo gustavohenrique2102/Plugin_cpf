@@ -133,6 +133,8 @@ class sync {
      *
      * O resultado de cada usuário depende só dos dados do campo CPF (e não da
      * ordem de processamento), então a simulação dá o mesmo resultado da execução.
+     * Um grupo de contas com o mesmo CPF é apagado de uma vez, na primeira conta
+     * do grupo: se o lote for interrompido, nunca sobra parte do grupo.
      *
      * @param bool $dryrun Se verdadeiro, só informa o que faria.
      * @param callable|null $report Chamado com (int $userid, string $status) para cada usuário.
@@ -148,6 +150,8 @@ class sync {
             return [self::STATUS_MISCONFIGURED => 1];
         }
         $repeated = self::count_accounts_per_cpf($field);
+        // Contas já resolvidas junto com o seu grupo: [userid => status].
+        $done = [];
         $counts = [];
         $sql = "SELECT u.id
                   FROM {user} u
@@ -158,7 +162,7 @@ class sync {
         $rs = $DB->get_recordset_sql($sql, ['fieldid' => $field->id]);
         foreach ($rs as $record) {
             $userid = (int) $record->id;
-            $status = self::process($field, $userid, $dryrun, $repeated);
+            $status = $done[$userid] ?? self::process($field, $userid, $dryrun, $repeated, $done);
             $counts[$status] = ($counts[$status] ?? 0) + 1;
             if ($report) {
                 $report($userid, $status);
@@ -171,9 +175,8 @@ class sync {
     /**
      * Conta, numa leitura só, quantas contas ativas têm cada CPF válido do campo.
      *
-     * Usado no processamento em lote, para não consultar o banco uma vez por
-     * usuário. No lote, cada conta repetida é apagada na sua vez, então a
-     * contagem feita no início vale até o fim (e a simulação dá o mesmo resultado).
+     * Usado no processamento em lote, para só procurar as outras contas de um
+     * CPF quando ele de fato se repete.
      *
      * @param \stdClass $field
      * @return array [cpf só com números => quantidade de contas]
@@ -202,9 +205,9 @@ class sync {
      * @param \stdClass $field
      * @param int $userid
      * @param bool $dryrun
-     * @param array|null $repeated Contagem de count_accounts_per_cpf() (lote), ou null para
-     *     consultar e, ao gravar, apagar também as outras contas com o mesmo CPF.
-     * @param bool $retry Se a limpeza foi recusada porque o CPF mudou, processa de novo uma vez.
+     * @param array|null $repeated Contagem de count_accounts_per_cpf() (lote), ou null para consultar.
+     * @param array|null $done Lote: recebe [userid => status] das outras contas do grupo resolvido.
+     * @param bool $retry Se a gravação foi recusada porque o CPF mudou, processa de novo uma vez.
      * @return string
      */
     private static function process(
@@ -212,6 +215,7 @@ class sync {
         int $userid,
         bool $dryrun,
         ?array $repeated = null,
+        ?array &$done = null,
         bool $retry = true
     ): string {
         global $DB;
@@ -220,41 +224,37 @@ class sync {
         if (!$user) {
             return self::STATUS_EMPTY;
         }
-        $data = $DB->get_record('user_info_data', ['userid' => $userid, 'fieldid' => $field->id]);
+        $data = $DB->get_record('user_info_data', ['userid' => $userid, 'fieldid' => $field->id]) ?: null;
 
         if (!$data || trim($data->data) === '') {
             if ((string) $user->idnumber === '') {
                 return self::STATUS_EMPTY;
             }
             if (!$dryrun) {
-                self::set_idnumber($userid, '');
+                self::set_idnumber($userid, '', $data, $field);
             }
             return self::STATUS_IDNUMBER_CLEARED;
         }
 
         if (!cpf::is_valid($data->data)) {
-            if (!$dryrun && !self::clear($data, $field, 'invalid')) {
-                return $retry ? self::process($field, $userid, $dryrun, null, false) : self::STATUS_UNCHANGED;
+            if (!$dryrun && !self::clear_group([$data], $field, 'invalid')) {
+                return $retry ? self::process($field, $userid, $dryrun, null, $done, false) : self::STATUS_UNCHANGED;
             }
             return self::STATUS_CLEARED_INVALID;
         }
 
         $digits = cpf::digits($data->data);
-        if ($repeated !== null) {
-            $others = [];
-            $isrepeated = ($repeated[$digits] ?? 0) > 1;
-        } else {
+        $others = [];
+        if ($repeated === null || ($repeated[$digits] ?? 0) > 1) {
             $others = self::other_accounts_with($field, $digits, $userid);
-            $isrepeated = (bool) $others;
         }
-        if ($isrepeated) {
-            if (!$dryrun) {
-                if (!self::clear($data, $field, 'duplicate')) {
-                    return $retry ? self::process($field, $userid, $dryrun, null, false) : self::STATUS_UNCHANGED;
-                }
-                // Fora do lote, as outras contas com o mesmo CPF são apagadas agora.
+        if ($others) {
+            if (!$dryrun && !self::clear_group(array_merge([$data], $others), $field, 'duplicate')) {
+                return $retry ? self::process($field, $userid, $dryrun, null, $done, false) : self::STATUS_UNCHANGED;
+            }
+            if ($done !== null) {
                 foreach ($others as $other) {
-                    self::clear($other, $field, 'duplicate');
+                    $done[(int) $other->userid] = self::STATUS_CLEARED_DUPLICATE;
                 }
             }
             return self::STATUS_CLEARED_DUPLICATE;
@@ -264,57 +264,98 @@ class sync {
             return self::STATUS_UNCHANGED;
         }
         if (!$dryrun) {
-            self::set_idnumber($userid, $digits);
+            self::set_idnumber($userid, $digits, $data, $field);
         }
         return self::STATUS_SYNCED;
     }
 
     /**
-     * Grava o idnumber e atualiza a sessão, se for o usuário logado.
+     * Grava o idnumber, desde que o campo CPF ainda esteja como foi conferido.
      *
-     * @param int $userid
-     * @param string $idnumber
-     */
-    private static function set_idnumber(int $userid, string $idnumber): void {
-        global $DB;
-        $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => $idnumber, 'timemodified' => time()]);
-        self::update_session_user($userid, null, $idnumber);
-    }
-
-    /**
-     * Apaga o CPF do campo de perfil e o idnumber, juntos, e registra o motivo no log do Moodle.
-     *
-     * Só apaga se o CPF gravado ainda for o que foi conferido: se o usuário o
-     * corrigiu nesse meio-tempo (outra requisição), nada é apagado e retorna false.
-     * O campo e o idnumber são gravados na mesma transação.
+     * A condição vai na própria gravação: se o usuário mudou o CPF depois da
+     * leitura, nada é gravado (o evento da mudança dele atualiza o idnumber).
      *
      * Uso interno; público para os testes.
      *
-     * @param \stdClass $data Registro de user_info_data, como foi conferido.
+     * @param int $userid
+     * @param string $idnumber Novo valor.
+     * @param \stdClass|null $data Registro de user_info_data como foi lido, ou null se não havia.
+     * @param \stdClass $field Campo de perfil.
+     */
+    public static function set_idnumber(int $userid, string $idnumber, ?\stdClass $data, \stdClass $field): void {
+        global $DB;
+        $params = ['idnumber' => $idnumber, 'now' => time(), 'userid' => $userid];
+        if ($data) {
+            $condition = "EXISTS (SELECT 1 FROM {user_info_data} d
+                                   WHERE d.id = :dataid
+                                     AND " . $DB->sql_compare_text('d.data', 255) . " = " .
+                                         $DB->sql_compare_text(':data', 255) . ")";
+            $params += ['dataid' => $data->id, 'data' => $data->data];
+        } else {
+            $condition = "NOT EXISTS (SELECT 1 FROM {user_info_data} d
+                                       WHERE d.userid = :userid2 AND d.fieldid = :fieldid)";
+            $params += ['userid2' => $userid, 'fieldid' => $field->id];
+        }
+        $DB->execute("UPDATE {user}
+                         SET idnumber = :idnumber, timemodified = :now
+                       WHERE id = :userid AND $condition", $params);
+        self::update_session_user($userid, null, (string) $DB->get_field('user', 'idnumber', ['id' => $userid]));
+    }
+
+    /**
+     * Apaga o CPF e o idnumber de um grupo de contas, como uma unidade.
+     *
+     * Tudo vai numa transação. Cada exclusão só acontece se o CPF gravado ainda
+     * for o que foi conferido (a condição vai na própria exclusão, que trava a
+     * linha). Se alguma conta do grupo mudou o CPF nesse meio-tempo, nada do
+     * grupo é apagado e retorna false; quem chamou confere de novo.
+     *
+     * Uso interno; público para os testes.
+     *
+     * @param \stdClass[] $records Registros de user_info_data, como foram conferidos.
      * @param \stdClass $field Campo de perfil.
      * @param string $reason invalid ou duplicate.
-     * @return bool true se apagou.
+     * @return bool true se apagou o grupo inteiro.
      */
-    public static function clear(\stdClass $data, \stdClass $field, string $reason): bool {
+    public static function clear_group(array $records, \stdClass $field, string $reason): bool {
         global $DB;
-        $userid = (int) $data->userid;
         $transaction = $DB->start_delegated_transaction();
-        $current = $DB->get_field('user_info_data', 'data', ['id' => $data->id]);
-        if ($current === false || (string) $current !== (string) $data->data) {
+        try {
+            foreach ($records as $record) {
+                $DB->execute("DELETE FROM {user_info_data}
+                               WHERE id = :id
+                                 AND " . $DB->sql_compare_text('data', 255) . " = " .
+                                     $DB->sql_compare_text(':data', 255), ['id' => $record->id, 'data' => $record->data]);
+                if ($DB->record_exists('user_info_data', ['id' => $record->id])) {
+                    throw new \moodle_exception('cpfchanged', 'local_cpf');
+                }
+            }
+            foreach ($records as $record) {
+                $DB->set_field('user', 'idnumber', '', ['id' => $record->userid]);
+                $DB->set_field('user', 'timemodified', time(), ['id' => $record->userid]);
+            }
             $transaction->allow_commit();
+        } catch (\Throwable $e) {
+            $changed = $e instanceof \moodle_exception && $e->errorcode === 'cpfchanged';
+            try {
+                // Desfaz tudo; a reversão sempre relança a exceção.
+                $transaction->rollback($e);
+            } catch (\Throwable $rethrown) {
+                if (!$changed) {
+                    throw $rethrown;
+                }
+            }
             return false;
         }
-        $DB->delete_records('user_info_data', ['id' => $data->id]);
-        if ((string) $DB->get_field('user', 'idnumber', ['id' => $userid]) !== '') {
-            $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => '', 'timemodified' => time()]);
+        foreach ($records as $record) {
+            $userid = (int) $record->userid;
+            self::update_session_user($userid, $field->shortname, '');
+            event\cpf_cleared::create([
+                'context' => \context_system::instance(),
+                'relateduserid' => $userid,
+                'other' => ['reason' => $reason],
+            ])->trigger();
         }
-        $transaction->allow_commit();
-        self::update_session_user($userid, $field->shortname, '');
-        event\cpf_cleared::create([
-            'context' => \context_system::instance(),
-            'relateduserid' => $userid,
-            'other' => ['reason' => $reason],
-        ])->trigger();
         return true;
     }
 

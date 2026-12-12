@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['cpfchanged'] = 'The CPF changed while it was being checked.';
 $string['enabled'] = 'Enable automatic sync';
 $string['enabled_desc'] = 'When on, the ID number is updated on sign-up, profile edit, login and by the daily scheduled task. It is off after installation: first run the simulation and the execution from the command line (local/cpf/cli/sync.php), then turn it on.';
 $string['event_cpf_cleared'] = 'CPF cleared';

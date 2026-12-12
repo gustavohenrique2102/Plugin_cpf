@@ -124,12 +124,22 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 | 8 | Página de conversão aceitava GET | Corrigido: só POST; testado no navegador |
 | 9 | Conferência não cobre cadastro e bloqueio do `idnumber` | Corrigido: avisa se o campo não está no cadastro e lista os métodos de login ativos sem o `idnumber` bloqueado (só avisa; não altera nada) |
 
+## 7d. Auditoria externa 4, consolidada (commit e8d120a)
+
+| Item | Situação |
+|---|---|
+| **Alta:** lote interrompido deixava uma conta do grupo com o CPF repetido (regressão do commit e8d120a) | Corrigido: o grupo inteiro é apagado numa transação só, já na primeira conta do grupo; no lote, as outras contas do grupo são só relatadas. Teste reproduz a interrupção |
+| **Média:** edição simultânea entre a releitura e a exclusão | Corrigido: a condição "CPF ainda é o mesmo" vai na própria exclusão (`DELETE ... WHERE id = ? AND data = ?`), que trava a linha; se alguma conta do grupo mudou, nada é apagado e a conta é conferida de novo. A gravação do `idnumber` também é condicional ao CPF lido |
+| Observadores rodavam dentro da transação de quem disparou o evento | Mudado para `internal = false`: rodam depois que o cadastro, a edição ou a importação terminam |
+| Checagem de bloqueio ignora configuração ausente | Não é defeito: o Moodle grava o padrão (`unlocked`) para todo método que tem a opção de bloqueio; só falta nos que não têm a opção (`nologin`, `webservice`, `lti`, `mnet`) |
+| Demais pontos (web service, comandos antigos de migração, privacidade herdada, consulta do formulário, layout 360 px) | Sem mudança: já documentados, herdados do autor ou fora do escopo |
+
 ## 8. O que foi feito
 
-- [x] `local_cpf` 0.3.2: espelho do campo no `idnumber`, conferência só no campo, CPF repetido apagado de todas as contas, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
+- [x] `local_cpf` 0.3.3: espelho do campo no `idnumber`, conferência só no campo, CPF repetido apagado de todas as contas, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
 - [x] `profilefield_brcpf` 2.2.1: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
 - [x] Script do WhatsApp com +55, cursor, `/user/edit.php` e Cancelar (5 cenários testados no navegador)
-- [x] 66 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
+- [x] 72 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
 - [x] **23 cenários no navegador, no 5.0 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
 - [x] Padrão de código do Moodle (phpcs `moodle-extra`) sem pendências nos arquivos nossos
 - [x] Material para o autor do brcpf em duas partes, com os patches verificados sobre o código original
