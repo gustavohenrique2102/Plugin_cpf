@@ -305,10 +305,11 @@ class sync {
     /**
      * Apaga o CPF e o idnumber de um grupo de contas, como uma unidade.
      *
-     * Tudo vai numa transação. Cada exclusão só acontece se o CPF gravado ainda
-     * for o que foi conferido (a condição vai na própria exclusão, que trava a
-     * linha). Se alguma conta do grupo mudou o CPF nesse meio-tempo, nada do
-     * grupo é apagado e retorna false; quem chamou confere de novo.
+     * Tudo vai numa transação. Cada exclusão só acontece se a linha lida ainda
+     * existir com o mesmo valor (a condição vai na própria exclusão, que trava a
+     * linha). Se alguma conta do grupo mudou ou já foi tratada por outra execução,
+     * nada do grupo é apagado e retorna false; quem chamou confere de novo.
+     * O idnumber só é limpo se a conta continuar sem CPF no momento da gravação.
      *
      * Uso interno; público para os testes.
      *
@@ -321,18 +322,28 @@ class sync {
         global $DB;
         $transaction = $DB->start_delegated_transaction();
         try {
+            $samevalue = "id = :id AND " . $DB->sql_compare_text('data', 255) . " = " . $DB->sql_compare_text(':data', 255);
             foreach ($records as $record) {
-                $DB->execute("DELETE FROM {user_info_data}
-                               WHERE id = :id
-                                 AND " . $DB->sql_compare_text('data', 255) . " = " .
-                                     $DB->sql_compare_text(':data', 255), ['id' => $record->id, 'data' => $record->data]);
+                $params = ['id' => $record->id, 'data' => $record->data];
+                // A linha lida tem que existir, com o mesmo valor. Se sumiu, outra execução já
+                // tratou esta conta (e ela pode até ter digitado um CPF novo, numa linha nova).
+                if (!$DB->record_exists_select('user_info_data', $samevalue, $params)) {
+                    throw new \moodle_exception('cpfchanged', 'local_cpf');
+                }
+                $DB->execute("DELETE FROM {user_info_data} WHERE $samevalue", $params);
                 if ($DB->record_exists('user_info_data', ['id' => $record->id])) {
                     throw new \moodle_exception('cpfchanged', 'local_cpf');
                 }
             }
             foreach ($records as $record) {
-                $DB->set_field('user', 'idnumber', '', ['id' => $record->userid]);
-                $DB->set_field('user', 'timemodified', time(), ['id' => $record->userid]);
+                // O idnumber só é limpo se a conta continuar sem CPF neste momento.
+                $DB->execute("UPDATE {user}
+                                 SET idnumber = '', timemodified = :now
+                               WHERE id = :userid
+                                 AND NOT EXISTS (SELECT 1 FROM {user_info_data} d
+                                                  WHERE d.userid = :userid2 AND d.fieldid = :fieldid)", [
+                    'now' => time(), 'userid' => $record->userid, 'userid2' => $record->userid, 'fieldid' => $field->id,
+                ]);
             }
             $transaction->allow_commit();
         } catch (\Throwable $e) {

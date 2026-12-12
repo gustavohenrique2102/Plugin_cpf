@@ -617,4 +617,41 @@ final class sync_test extends \advanced_testcase {
             $this->assertFalse(reset($ours)->internal, $event);
         }
     }
+
+    public function test_late_clear_does_not_touch_a_cpf_typed_after_the_group_was_cleared(): void {
+        global $DB;
+        $first = $this->create_plain_user();
+        $second = $this->create_plain_user();
+        $this->set_cpf_raw($first->id, '52998224725');
+        $this->set_cpf_raw($second->id, '52998224725');
+        // Leitura feita por uma execução que vai atrasar.
+        $stale = array_values($DB->get_records('user_info_data', ['fieldid' => $this->field->id], 'userid'));
+
+        // Outra execução apaga o grupo; depois, a segunda conta digita um CPF novo (linha nova)
+        // e o espelho é preenchido.
+        $this->assertTrue(sync::clear_group($stale, $this->field, 'duplicate'));
+        $this->set_cpf_raw($second->id, '11144477735');
+        $DB->set_field('user', 'idnumber', '11144477735', ['id' => $second->id]);
+
+        // A execução atrasada chega com a leitura antiga.
+        $this->assertFalse(sync::clear_group($stale, $this->field, 'duplicate'));
+
+        $this->assertSame('11144477735', $this->get_cpf($second->id));
+        $this->assertSame('11144477735', $this->get_idnumber($second->id));
+    }
+
+    public function test_idnumber_is_kept_when_the_account_has_a_cpf_again(): void {
+        global $DB;
+        $user = $this->create_plain_user();
+        $this->set_cpf_raw($user->id, '529.982.247');
+        $old = $DB->get_record('user_info_data', ['userid' => $user->id, 'fieldid' => $this->field->id]);
+        // A mesma conta: o valor antigo some e um CPF válido entra numa linha nova.
+        $this->set_cpf_raw($user->id, '52998224725');
+        $DB->set_field('user', 'idnumber', '52998224725', ['id' => $user->id]);
+
+        $this->assertFalse(sync::clear_group([$old], $this->field, 'invalid'));
+
+        $this->assertSame('52998224725', $this->get_cpf($user->id));
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
+    }
 }

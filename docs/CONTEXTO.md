@@ -134,12 +134,19 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 | Checagem de bloqueio ignora configuração ausente | Não é defeito: o Moodle grava o padrão (`unlocked`) para todo método que tem a opção de bloqueio; só falta nos que não têm a opção (`nologin`, `webservice`, `lti`, `mnet`) |
 | Demais pontos (web service, comandos antigos de migração, privacidade herdada, consulta do formulário, layout 360 px) | Sem mudança: já documentados, herdados do autor ou fora do escopo |
 
+## 7e. Reauditoria (commit 3862099)
+
+| Item | Situação |
+|---|---|
+| Bloqueio da auditoria 4 (lote interrompido) | Confirmado resolvido pela auditoria |
+| **Média:** execução atrasada limpava o `idnumber` de uma conta que já tinha digitado outro CPF (a linha antiga sumida era tomada como "apagada por mim") | Corrigido: a limpeza exige que a linha lida ainda exista com o mesmo valor; senão nada do grupo é apagado. E o `idnumber` só é limpo se a conta continuar sem CPF no momento da gravação. Dois testes reproduzem o cenário da auditoria |
+
 ## 8. O que foi feito
 
-- [x] `local_cpf` 0.3.3: espelho do campo no `idnumber`, conferência só no campo, CPF repetido apagado de todas as contas, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
+- [x] `local_cpf` 0.3.4: espelho do campo no `idnumber`, conferência só no campo, CPF repetido apagado de todas as contas, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
 - [x] `profilefield_brcpf` 2.2.1: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
 - [x] Script do WhatsApp com +55, cursor, `/user/edit.php` e Cancelar (5 cenários testados no navegador)
-- [x] 72 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
+- [x] 74 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
 - [x] **23 cenários no navegador, no 5.0 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
 - [x] Padrão de código do Moodle (phpcs `moodle-extra`) sem pendências nos arquivos nossos
 - [x] Material para o autor do brcpf em duas partes, com os patches verificados sobre o código original
