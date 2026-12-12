@@ -25,9 +25,9 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_cpf';
-$plugin->version   = 2026121201;
+$plugin->version   = 2026121202;
 $plugin->requires  = 2025041400; // Moodle 5.0.
 $plugin->supported = [500, 503];
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = '0.3.0';
-$plugin->dependencies = ['profilefield_brcpf' => 2026121201];
+$plugin->release   = '0.3.1';
+$plugin->dependencies = ['profilefield_brcpf' => 2026121202];

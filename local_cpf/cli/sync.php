@@ -30,7 +30,7 @@ require(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/clilib.php');
 
 [$options, $unrecognised] = cli_get_params(
-    ['execute' => false, 'all' => false, 'help' => false],
+    ['execute' => false, 'all' => false, 'show-cpf' => false, 'help' => false],
     ['e' => 'execute', 'a' => 'all', 'h' => 'help']
 );
 
@@ -50,6 +50,8 @@ Sem opções, só SIMULA e lista os usuários que seriam alterados.
 Opções:
   -e, --execute   Grava as alterações de verdade.
   -a, --all       Lista também os usuários que não precisam de alteração.
+  --show-cpf      Mostra o CPF completo. Sem esta opção ele aparece mascarado
+                  (***.982.247-**), porque a saída costuma ir para logs e arquivos.
   -h, --help      Mostra esta ajuda.
 
 Exemplos:
@@ -94,7 +96,7 @@ function local_cpf_cli_column(string $value): string {
     return '"' . str_replace('"', '""', $value) . '"';
 }
 
-cli_writeln('userid;username;cpf_atual;resultado');
+cli_writeln($options['show-cpf'] ? 'userid;username;cpf_atual;resultado' : 'userid;username;cpf_mascarado;resultado');
 
 $report = function (int $userid, string $status) use ($DB, $field, $options): void {
     if (!$options['all'] && $status === \local_cpf\sync::STATUS_UNCHANGED) {
@@ -102,7 +104,12 @@ $report = function (int $userid, string $status) use ($DB, $field, $options): vo
     }
     $username = $DB->get_field('user', 'username', ['id' => $userid]);
     $cpf = $DB->get_field('user_info_data', 'data', ['userid' => $userid, 'fieldid' => $field->id]);
-    $columns = [(string) $userid, (string) $username, $cpf === false ? '(sem CPF)' : (string) $cpf, $status];
+    if ($cpf === false) {
+        $shown = '(sem CPF)';
+    } else {
+        $shown = $options['show-cpf'] ? (string) $cpf : \local_cpf\cpf::mask($cpf);
+    }
+    $columns = [(string) $userid, (string) $username, $shown, $status];
     cli_writeln(implode(';', array_map('local_cpf_cli_column', $columns)));
 };
 

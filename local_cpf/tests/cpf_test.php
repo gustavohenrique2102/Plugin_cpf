@@ -83,6 +83,17 @@ final class cpf_test extends \basic_testcase {
         $this->assertFalse(cpf::is_valid($input));
     }
 
+    public function test_mask_hides_first_and_last_digits(): void {
+        // Padrão usado pelo governo para publicar CPF: só os 6 dígitos do meio.
+        $this->assertSame('***.982.247-**', cpf::mask('529.982.247-25'));
+        $this->assertSame('***.982.247-**', cpf::mask('52998224725'));
+    }
+
+    public function test_mask_of_incomplete_value_shows_only_the_number_of_digits(): void {
+        $this->assertSame('(9 dígitos)', cpf::mask('143.890.026'));
+        $this->assertSame('(0 dígitos)', cpf::mask('abc'));
+    }
+
     public function test_format_applies_mask(): void {
         $this->assertSame('529.982.247-25', cpf::format('52998224725'));
         $this->assertSame('529.982.247-25', cpf::format('529.982.247-25'));

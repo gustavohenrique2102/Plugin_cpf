@@ -110,20 +110,35 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 | 12 | Ordem da migração | Corrigido: converter no lugar, sincronização automática desligada até a primeira execução manual |
 | 13 | Layout em 360 px | Fora do escopo |
 
+## 7c. Auditoria externa 3 (commit 29c3a84)
+
+| # | Item | Situação |
+|---|---|---|
+| 1 | Edição concorrente: CPF corrigido podia ser apagado; campo e `idnumber` em gravações separadas | Corrigido: a limpeza confere se o CPF ainda é o mesmo e grava campo e `idnumber` na mesma transação. Gravidade avaliada como média (janela de milissegundos; corrige sozinho no próximo evento) |
+| 2 | A conta mais antiga não prova titularidade | Verdade e já sabido. Explicado no README. **Pendente: decisão do responsável** (manter, ou não apagar repetidos automaticamente) |
+| 3 | Linha de comando mostra o CPF completo | Corrigido: CPF mascarado (`***.982.247-**`) por padrão; `--show-cpf` para ver completo. Os comandos antigos de migração do brcpf continuam no pacote, com aviso para não usar |
+| 4 | "Voltar para texto" não desfaz o que o espelho apagou | Corrigido na documentação e na mensagem de confirmação |
+| 5 | Alcances diferentes com mais de um campo CPF input | Aviso novo na conferência quando há mais de um campo desse tipo (o responsável usa um só) |
+| 6 | Consultas pesadas | Lote corrigido: o dono de cada CPF é calculado numa leitura só (teste comprova). A consulta do brcpf no formulário é do autor, relatada |
+| 7 | Privacidade com vários campos | Herdado do brcpf, relatado ao autor. Sem efeito com um campo só |
+| 8 | Página de conversão aceitava GET | Corrigido: só POST; testado no navegador |
+| 9 | Conferência não cobre cadastro e bloqueio do `idnumber` | Corrigido: avisa se o campo não está no cadastro e lista os métodos de login ativos sem o `idnumber` bloqueado (só avisa; não altera nada) |
+
 ## 8. O que foi feito
 
-- [x] `local_cpf` 0.3.0: espelho do campo no `idnumber`, conferência só no campo, conta mais antiga fica, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
-- [x] `profilefield_brcpf` 2.2.0: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
+- [x] `local_cpf` 0.3.1: espelho do campo no `idnumber`, conferência só no campo, conta mais antiga fica, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
+- [x] `profilefield_brcpf` 2.2.1: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
 - [x] Script do WhatsApp com +55, cursor, `/user/edit.php` e Cancelar (5 cenários testados no navegador)
-- [x] 55 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
-- [x] **21 cenários no navegador, no 5.0 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
+- [x] 64 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12 e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
+- [x] **23 cenários no navegador, no 5.0 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
 - [x] Padrão de código do Moodle (phpcs `moodle-extra`) sem pendências nos arquivos nossos
 - [x] Material para o autor do brcpf em duas partes, com os patches verificados sobre o código original
 
 ## 9. O que NÃO foi feito, ou está pendente
 
 **Decisões do responsável:**
-- [ ] Item 2 da auditoria: sincronizar só depois da confirmação do e-mail?
+- [ ] Item 2 da auditoria 1: sincronizar só depois da confirmação do e-mail?
+- [ ] Item 2 da auditoria 3: CPF repetido em dados antigos — manter "a conta mais antiga fica" ou não apagar automaticamente?
 - [ ] Informar a versão do Moodle de produção.
 
 **No site de produção (com o responsável):**

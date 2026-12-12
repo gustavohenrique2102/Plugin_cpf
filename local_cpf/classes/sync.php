@@ -144,6 +144,7 @@ class sync {
         if (fieldcheck::blocks_sync()) {
             return [self::STATUS_MISCONFIGURED => 1];
         }
+        $owners = self::owners($field);
         $counts = [];
         $sql = "SELECT u.id
                   FROM {user} u
@@ -154,7 +155,7 @@ class sync {
         $rs = $DB->get_recordset_sql($sql, ['fieldid' => $field->id]);
         foreach ($rs as $record) {
             $userid = (int) $record->id;
-            $status = self::process($field, $userid, $dryrun);
+            $status = self::process($field, $userid, $dryrun, $owners);
             $counts[$status] = ($counts[$status] ?? 0) + 1;
             if ($report) {
                 $report($userid, $status);
@@ -165,14 +166,54 @@ class sync {
     }
 
     /**
+     * Calcula, numa leitura só, a conta dona de cada CPF válido do campo (a mais antiga).
+     *
+     * Usado no processamento em lote, para não consultar o banco uma vez por usuário.
+     * As contas apagadas ou com CPF inválido no meio do lote nunca são donas, então
+     * o resultado continua igual ao do processamento individual.
+     *
+     * @param \stdClass $field
+     * @return array [cpf só com números => id da conta mais antiga]
+     */
+    private static function owners(\stdClass $field): array {
+        global $DB;
+        $owners = [];
+        $sql = "SELECT d.userid, d.data
+                  FROM {user_info_data} d
+                  JOIN {user} u ON u.id = d.userid AND u.deleted = 0
+                 WHERE d.fieldid = :fieldid
+              ORDER BY d.userid";
+        $rs = $DB->get_recordset_sql($sql, ['fieldid' => $field->id]);
+        foreach ($rs as $record) {
+            if (!cpf::is_valid($record->data)) {
+                continue;
+            }
+            $digits = cpf::digits($record->data);
+            if (!isset($owners[$digits])) {
+                $owners[$digits] = (int) $record->userid;
+            }
+        }
+        $rs->close();
+        return $owners;
+    }
+
+    /**
      * Confere e sincroniza o CPF de um usuário.
      *
      * @param \stdClass $field
      * @param int $userid
      * @param bool $dryrun
+     * @param array|null $owners Donos já calculados por owners() (lote), ou null para consultar.
+     * @param bool $retry Se a limpeza foi recusada porque o CPF mudou, processa de novo uma vez.
      * @return string
      */
-    private static function process(\stdClass $field, int $userid, bool $dryrun): string {
+    private static function process(
+        \stdClass $field,
+        int $userid,
+        bool $dryrun,
+        ?array $owners = null,
+        bool $retry = true
+    ): string {
         global $DB;
 
         $user = $DB->get_record('user', ['id' => $userid, 'deleted' => 0], 'id, idnumber');
@@ -192,16 +233,19 @@ class sync {
         }
 
         if (!cpf::is_valid($data->data)) {
-            if (!$dryrun) {
-                self::clear($data, $field, 'invalid');
+            if (!$dryrun && !self::clear($data, $field, 'invalid')) {
+                return $retry ? self::process($field, $userid, $dryrun, null, false) : self::STATUS_UNCHANGED;
             }
             return self::STATUS_CLEARED_INVALID;
         }
 
         $digits = cpf::digits($data->data);
-        if (self::has_older_owner($field, $digits, $userid)) {
-            if (!$dryrun) {
-                self::clear($data, $field, 'duplicate');
+        $hasolderowner = $owners !== null
+            ? isset($owners[$digits]) && $owners[$digits] !== $userid
+            : self::has_older_owner($field, $digits, $userid);
+        if ($hasolderowner) {
+            if (!$dryrun && !self::clear($data, $field, 'duplicate')) {
+                return $retry ? self::process($field, $userid, $dryrun, null, false) : self::STATUS_UNCHANGED;
             }
             return self::STATUS_CLEARED_DUPLICATE;
         }
@@ -228,25 +272,40 @@ class sync {
     }
 
     /**
-     * Apaga o CPF do campo de perfil e o idnumber, e registra o motivo no log do Moodle.
+     * Apaga o CPF do campo de perfil e o idnumber, juntos, e registra o motivo no log do Moodle.
      *
-     * @param \stdClass $data Registro de user_info_data.
+     * Só apaga se o CPF gravado ainda for o que foi conferido: se o usuário o
+     * corrigiu nesse meio-tempo (outra requisição), nada é apagado e retorna false.
+     * O campo e o idnumber são gravados na mesma transação.
+     *
+     * Uso interno; público para os testes.
+     *
+     * @param \stdClass $data Registro de user_info_data, como foi conferido.
      * @param \stdClass $field Campo de perfil.
      * @param string $reason invalid ou duplicate.
+     * @return bool true se apagou.
      */
-    private static function clear(\stdClass $data, \stdClass $field, string $reason): void {
+    public static function clear(\stdClass $data, \stdClass $field, string $reason): bool {
         global $DB;
         $userid = (int) $data->userid;
+        $transaction = $DB->start_delegated_transaction();
+        $current = $DB->get_field('user_info_data', 'data', ['id' => $data->id]);
+        if ($current === false || (string) $current !== (string) $data->data) {
+            $transaction->allow_commit();
+            return false;
+        }
         $DB->delete_records('user_info_data', ['id' => $data->id]);
         if ((string) $DB->get_field('user', 'idnumber', ['id' => $userid]) !== '') {
             $DB->update_record('user', (object) ['id' => $userid, 'idnumber' => '', 'timemodified' => time()]);
         }
+        $transaction->allow_commit();
         self::update_session_user($userid, $field->shortname, '');
         event\cpf_cleared::create([
             'context' => \context_system::instance(),
             'relateduserid' => $userid,
             'other' => ['reason' => $reason],
         ])->trigger();
+        return true;
     }
 
     /**

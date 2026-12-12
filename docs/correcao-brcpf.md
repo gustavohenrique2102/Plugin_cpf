@@ -17,7 +17,7 @@ A parte 2 é aplicada **depois** da parte 1.
 - **Se aceitar só a 1, ou nenhuma:** a cópia deste repositório continua valendo.
 
 Versão do autor analisada: 2.1.1 (`2026082803`), commit `a8715564da3e367d64dc5de01c0ad46b3b916ecf`.
-Nossa cópia: parte 1 = 2.1.2 (`2026121200`); partes 1 + 2 = 2.2.0 (`2026121201`).
+Nossa cópia: parte 1 = 2.1.2 (`2026121200`); partes 1 + 2 = 2.2.1 (`2026121202`).
 
 ---
 
@@ -77,10 +77,16 @@ depois a 2) e abrir um *pull request* para cada parte.
 > testes PHPUnit em `tests/field_test.php`; entrada 2.1.2 no CHANGES.md.
 > Os testes passam no Moodle 5.0.12 e no 5.3.2+.
 >
-> **Um ponto que notamos e não está no patch:** `cpf_is_unique()` carrega todos os CPFs do site a
-> cada validação. Como o campo grava só números, uma consulta `WHERE uid.data = :cpf` evitaria
-> percorrer tudo em PHP (os valores antigos, gravados antes dessa normalização, precisariam ser
-> considerados).
+> **Pontos que notamos e não estão no patch:**
+>
+> - `cpf_is_unique()` carrega todos os CPFs do site a cada validação. Como o campo grava só
+>   números, uma consulta `WHERE uid.data = :cpf` evitaria percorrer tudo em PHP (os valores
+>   antigos, gravados antes dessa normalização, precisariam ser considerados).
+> - `cpf_is_unique()` não ignora registros de contas excluídas. O Moodle apaga esses dados ao
+>   excluir a conta, então só sobra resíduo de importação ou de manipulação do banco.
+> - Provedor de privacidade: com mais de um campo CPF, `export_user_data()` grava todos os valores
+>   no mesmo caminho (um sobrescreve o outro); e `delete_data_for_users()` não confere a lista de
+>   usuários aprovada, só o contexto.
 >
 > Obrigado pelo plugin!
 
@@ -107,6 +113,7 @@ depois a 2) e abrir um *pull request* para cada parte.
 >   categoria, configurações e os valores digitados. As configurações de texto ficam guardadas e são
 >   restauradas ao voltar (com tamanho máximo de pelo menos 14, para caber `000.000.000-00`).
 > - Fica registrado o evento padrão `user_info_field_updated`.
+> - A página só grava por POST (com `sesskey`), como os botões de confirmação do Moodle já enviam.
 > - Textos em inglês e português; testes PHPUnit (`tests/converter_test.php`,
 >   `tests/hook_callbacks_test.php`); seção no README; entrada 2.2.0 no CHANGES.md;
 >   `$plugin->supported` até 5.3.
@@ -139,14 +146,14 @@ depois a 2) e abrir um *pull request* para cada parte.
 | `cli/convert_field.php` | Novo comando. |
 | `lang/en`, `lang/pt_br` | Textos novos (as traduções do autor foram mantidas). |
 | `tests/converter_test.php`, `tests/hook_callbacks_test.php` | Novos. 15 testes. |
-| `README.md`, `CHANGES.md`, `version.php` | 2.2.0 (`2026121201`), `supported` até 503. |
+| `README.md`, `CHANGES.md`, `version.php` | 2.2.1 (`2026121202`), `supported` até 503. |
 
 **Efeito colateral da parte 1:** CPFs que perderam o zero inicial em planilhas (10 dígitos, por
 exemplo `1234567890` em vez de `01234567890`) passam a ser recusados no formulário. Para quem digita,
 isso está certo: a pessoa vê o erro e corrige.
 
 **Numeração de versão:** o Moodle não aceita "rebaixar" um plugin. Se o autor publicar com número
-menor que o da nossa cópia (`2026121201`), espere uma versão oficial com número maior ou igual antes
+menor que o da nossa cópia (`2026121202`), espere uma versão oficial com número maior ou igual antes
 de trocar.
 
 **Correção de uma afirmação anterior:** a versão antiga deste documento dizia que o CPF de contas

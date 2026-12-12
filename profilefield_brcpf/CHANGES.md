@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.1] - 2026-12-12
+### Changed
+- The conversion page only applies a change sent by POST (the Moodle
+  confirmation buttons already use POST), so the session key never needs to
+  travel in a URL.
+- The "Switch back to text" confirmation says that values changed or deleted
+  by other plugins after the conversion are not brought back.
+
 ## [2.2.0] - 2026-12-12
 ### Added
 - Convert an existing profile field to CPF input in place, and back to text.

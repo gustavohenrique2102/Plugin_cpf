@@ -47,7 +47,10 @@ if ($fieldid) {
     $field = $DB->get_record('user_info_field', ['id' => $fieldid], '*', MUST_EXIST);
     $fieldname = format_string($field->name) . ' (' . s($field->shortname) . ')';
 
-    if ($action === 'tobrcpf' && $confirm && confirm_sesskey()) {
+    // Gravações só por POST (os botões de confirmação do Moodle enviam por POST),
+    // para o sesskey nunca precisar ir na URL.
+    $posted = $confirm && data_submitted();
+    if ($action === 'tobrcpf' && $posted && confirm_sesskey()) {
         converter::to_brcpf($field->id);
         redirect(
             $profilefields,
@@ -56,7 +59,7 @@ if ($fieldid) {
             \core\output\notification::NOTIFY_SUCCESS
         );
     }
-    if ($action === 'totext' && $confirm && confirm_sesskey()) {
+    if ($action === 'totext' && $posted && confirm_sesskey()) {
         converter::to_text($field->id);
         redirect(
             $profilefields,

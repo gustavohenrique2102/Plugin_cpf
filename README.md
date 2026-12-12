@@ -26,6 +26,12 @@ O `idnumber` não tem vida própria: ele só repete o campo CPF.
 - "Válido" segue exatamente a regra do campo "CPF input": tira tudo que não é número e exige 11
   dígitos com os dígitos verificadores corretos.
 - "Repetido" compara só o campo CPF (só os números), nunca o `idnumber`.
+- **A regra da conta mais antiga não prova quem é o titular.** Ela só garante um resultado
+  previsível quando dados antigos têm o mesmo CPF em duas contas. Se a conta mais antiga tiver
+  digitado errado, o titular verdadeiro perde o CPF e precisa corrigir pelo atendimento. Rode a
+  simulação antes: ela lista cada caso (`cleared_duplicate`).
+- Gravações concorrentes: se o usuário corrigir o CPF enquanto o plugin processa, o CPF corrigido
+  não é apagado; o campo e o `idnumber` são apagados juntos, numa transação.
 - **Quando roda:** no cadastro, na edição do perfil, no login e numa tarefa agendada diária (3h17),
   **depois que a sincronização automática é ligada**. Ela vem desligada na instalação. O comando
   `local/cpf/cli/sync.php` funciona sempre.
@@ -61,7 +67,12 @@ O Moodle não deixa trocar o tipo de um campo pela tela de editar campo. O brcpf
 4. Confirme. O campo continua com o mesmo nome breve (`cpf`), nome, configurações e valores; só o
    tipo muda, e a validação do CPF é ligada.
 
-Para voltar atrás: na mesma página, **Voltar para texto**.
+Para voltar atrás: na mesma página, **Voltar para texto**. Isso desfaz só o **tipo** do campo.
+Os CPFs que o `local_cpf` apagar depois (inválidos e repetidos) e os `idnumber` que ele alterar
+**não voltam**: para isso, só o backup do banco.
+
+> Não use os comandos antigos `cli/migrate_cpf.php` e `cli/check_cpf_migration.php` do brcpf: eles
+> servem para copiar dados para um campo novo, sobrescrevem o destino e imprimem CPFs completos.
 
 Pela linha de comando, se preferir (sem `--execute` só mostra a simulação):
 ```bash
@@ -86,7 +97,8 @@ php local/cpf/cli/sync.php
 php local/cpf/cli/sync.php --execute
 ```
 
-Saída (colunas separadas por `;`): `userid;username;cpf_atual;resultado`.
+Saída (colunas separadas por `;`): `userid;username;cpf_mascarado;resultado`. O CPF aparece
+mascarado (`***.982.247-**`); use `--show-cpf` para vê-lo completo.
 
 | Resultado | Significado |
 |---|---|
@@ -99,7 +111,7 @@ Saída (colunas separadas por `;`): `userid;username;cpf_atual;resultado`.
 A simulação dá exatamente o mesmo resultado da execução.
 
 > Usuários com CPF apagado são obrigados a preencher de novo no próximo acesso. Vale avisá-los antes.
-> A saída mostra CPF e nome de usuário juntos: não guarde em arquivo compartilhado.
+> Mesmo mascarada, a saída junta nome de usuário e parte do CPF: não guarde em arquivo compartilhado.
 
 ### 5. Ligar a sincronização automática
 

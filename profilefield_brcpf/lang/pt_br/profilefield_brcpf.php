@@ -54,5 +54,5 @@ $string['privacy:metadata:cpf:tableexplanation'] = 'Valores de CPF informados pe
 $string['privacy:metadata:cpf:userid'] = 'O ID do usuário cujo CPF está armazenado.';
 $string['requirevalidation'] = 'Exige validação do CPF';
 $string['revert'] = 'Voltar para texto';
-$string['revert_confirm'] = 'Voltar o campo {$a} para texto? Os valores são mantidos, mas a validação do CPF e a máscara deixam de funcionar neste campo.';
+$string['revert_confirm'] = 'Voltar o campo {$a} para texto? Os valores gravados agora são mantidos, mas a validação do CPF e a máscara deixam de funcionar neste campo. Valores que outros plugins alteraram ou apagaram depois da conversão não voltam.';
 $string['revert_done'] = 'O campo {$a} voltou a ser de texto.';

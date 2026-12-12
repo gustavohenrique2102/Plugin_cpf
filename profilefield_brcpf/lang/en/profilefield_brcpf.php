@@ -54,5 +54,5 @@ $string['privacy:metadata:cpf:tableexplanation'] = 'CPF values entered by users 
 $string['privacy:metadata:cpf:userid'] = 'The ID of the user whose CPF is stored.';
 $string['requirevalidation'] = 'Require CPF validation';
 $string['revert'] = 'Switch back to text';
-$string['revert_confirm'] = 'Switch the field {$a} back to a text field? The values are kept, but CPF validation and the mask stop working on this field.';
+$string['revert_confirm'] = 'Switch the field {$a} back to a text field? The values currently stored are kept, but CPF validation and the mask stop working on this field. Values that other plugins changed or deleted after the conversion are not brought back.';
 $string['revert_done'] = 'The field {$a} is a text field again.';

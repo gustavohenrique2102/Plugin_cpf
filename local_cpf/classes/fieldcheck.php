@@ -36,7 +36,7 @@ class fieldcheck {
      * @return array [código => mensagem]; vazio se estiver tudo certo.
      */
     public static function problems(): array {
-        global $CFG;
+        global $CFG, $DB;
         require_once($CFG->dirroot . '/user/profile/lib.php');
 
         $field = sync::get_field();
@@ -67,7 +67,35 @@ class fieldcheck {
         if ((int) $field->visible === (int) PROFILE_VISIBLE_ALL) {
             $problems['public'] = get_string('problem_public', 'local_cpf');
         }
+        if (empty($field->signup)) {
+            $problems['signup'] = get_string('problem_signup', 'local_cpf');
+        }
+        if ($DB->count_records('user_info_field', ['datatype' => self::DATATYPE]) > 1) {
+            $problems['multiplefields'] = get_string('problem_multiplefields', 'local_cpf');
+        }
+        if ($unlocked = self::auths_without_idnumber_lock()) {
+            $problems['idnumberunlocked'] = get_string('problem_idnumberunlocked', 'local_cpf', implode(', ', $unlocked));
+        }
         return $problems;
+    }
+
+    /**
+     * Lista os métodos de autenticação ativos em que o idnumber não está bloqueado.
+     *
+     * Só confere; não altera nada. Métodos sem a opção de bloqueio de campos
+     * (sem a configuração field_lock_idnumber) são ignorados.
+     *
+     * @return string[] Nomes dos métodos.
+     */
+    public static function auths_without_idnumber_lock(): array {
+        $unlocked = [];
+        foreach (get_enabled_auth_plugins() as $auth) {
+            $lock = get_config('auth_' . $auth, 'field_lock_idnumber');
+            if ($lock !== false && $lock !== 'locked') {
+                $unlocked[] = $auth;
+            }
+        }
+        return $unlocked;
     }
 
     /**

@@ -63,6 +63,22 @@ class cpf {
     }
 
     /**
+     * Mascara o CPF para exibição: só os 6 dígitos do meio (***.982.247-**).
+     *
+     * Valor que não tem 11 dígitos aparece só como a quantidade de dígitos.
+     *
+     * @param string|null $value
+     * @return string
+     */
+    public static function mask(?string $value): string {
+        $digits = self::digits($value);
+        if (strlen($digits) !== 11) {
+            return '(' . strlen($digits) . ' dígitos)';
+        }
+        return '***.' . substr($digits, 3, 3) . '.' . substr($digits, 6, 3) . '-**';
+    }
+
+    /**
      * Formata um CPF como 000.000.000-00.
      *
      * @param string $value CPF com 11 dígitos (formatado ou não).

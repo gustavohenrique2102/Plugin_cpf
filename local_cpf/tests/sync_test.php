@@ -465,4 +465,48 @@ final class sync_test extends \advanced_testcase {
 
         $this->assertSame('52998224725', $this->get_idnumber($user->id));
     }
+
+    public function test_cpf_corrected_meanwhile_is_not_cleared(): void {
+        global $DB;
+        $user = $this->create_plain_user(['idnumber' => '11144477735']);
+        $this->set_cpf_raw($user->id, '529.982.247');
+        // Registro como foi lido antes de o usuário corrigir o CPF em outra requisição.
+        $stale = $DB->get_record('user_info_data', ['userid' => $user->id, 'fieldid' => $this->field->id]);
+        $DB->set_field('user_info_data', 'data', '52998224725', ['id' => $stale->id]);
+
+        $this->assertFalse(sync::clear($stale, $this->field, 'invalid'));
+
+        $this->assertSame('52998224725', $this->get_cpf($user->id));
+        $this->assertSame('11144477735', $this->get_idnumber($user->id));
+    }
+
+    public function test_clear_removes_field_and_idnumber_together(): void {
+        global $DB;
+        $user = $this->create_plain_user(['idnumber' => '11144477735']);
+        $this->set_cpf_raw($user->id, '529.982.247');
+        $data = $DB->get_record('user_info_data', ['userid' => $user->id, 'fieldid' => $this->field->id]);
+
+        $this->assertTrue(sync::clear($data, $this->field, 'invalid'));
+
+        $this->assertNull($this->get_cpf($user->id));
+        $this->assertSame('', $this->get_idnumber($user->id));
+    }
+
+    public function test_process_all_finds_owner_without_one_query_per_user(): void {
+        global $DB;
+        $users = [];
+        for ($i = 0; $i < 20; $i++) {
+            $users[$i] = $this->create_plain_user();
+            $this->set_cpf_raw($users[$i]->id, $i < 10 ? '52998224725' : '111.444.777-35');
+        }
+        $reads = $DB->perf_get_reads();
+
+        $counts = sync::process_all(true);
+
+        $this->assertSame(2, $counts[sync::STATUS_SYNCED]);
+        $this->assertSame(18, $counts[sync::STATUS_CLEARED_DUPLICATE]);
+        // Duas leituras por usuário (usuário e CPF) mais algumas fixas; a versão que
+        // consultava o dono uma vez por usuário fazia três por usuário.
+        $this->assertLessThanOrEqual(2 * 20 + 15, $DB->perf_get_reads() - $reads);
+    }
 }

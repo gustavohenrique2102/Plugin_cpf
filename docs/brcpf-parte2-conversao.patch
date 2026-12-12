@@ -1,9 +1,17 @@
 diff -ruN a/CHANGES.md b/CHANGES.md
 --- a/CHANGES.md
 +++ b/CHANGES.md
-@@ -1,5 +1,22 @@
+@@ -1,5 +1,30 @@
  # Changelog
  
++## [2.2.1] - 2026-12-12
++### Changed
++- The conversion page only applies a change sent by POST (the Moodle
++  confirmation buttons already use POST), so the session key never needs to
++  travel in a URL.
++- The "Switch back to text" confirmation says that values changed or deleted
++  by other plugins after the conversion are not brought back.
++
 +## [2.2.0] - 2026-12-12
 +### Added
 +- Convert an existing profile field to CPF input in place, and back to text.
@@ -419,7 +427,7 @@ diff -ruN a/cli/convert_field.php b/cli/convert_field.php
 diff -ruN a/convert.php b/convert.php
 --- a/convert.php
 +++ b/convert.php
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,147 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
 +//
@@ -469,7 +477,10 @@ diff -ruN a/convert.php b/convert.php
 +    $field = $DB->get_record('user_info_field', ['id' => $fieldid], '*', MUST_EXIST);
 +    $fieldname = format_string($field->name) . ' (' . s($field->shortname) . ')';
 +
-+    if ($action === 'tobrcpf' && $confirm && confirm_sesskey()) {
++    // Gravações só por POST (os botões de confirmação do Moodle enviam por POST),
++    // para o sesskey nunca precisar ir na URL.
++    $posted = $confirm && data_submitted();
++    if ($action === 'tobrcpf' && $posted && confirm_sesskey()) {
 +        converter::to_brcpf($field->id);
 +        redirect(
 +            $profilefields,
@@ -478,7 +489,7 @@ diff -ruN a/convert.php b/convert.php
 +            \core\output\notification::NOTIFY_SUCCESS
 +        );
 +    }
-+    if ($action === 'totext' && $confirm && confirm_sesskey()) {
++    if ($action === 'totext' && $posted && confirm_sesskey()) {
 +        converter::to_text($field->id);
 +        redirect(
 +            $profilefields,
@@ -639,7 +650,7 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
  $string['privacy:metadata:cpf:userid'] = 'The ID of the user whose CPF is stored.';
  $string['requirevalidation'] = 'Require CPF validation';
 +$string['revert'] = 'Switch back to text';
-+$string['revert_confirm'] = 'Switch the field {$a} back to a text field? The values are kept, but CPF validation and the mask stop working on this field.';
++$string['revert_confirm'] = 'Switch the field {$a} back to a text field? The values currently stored are kept, but CPF validation and the mask stop working on this field. Values that other plugins changed or deleted after the conversion are not brought back.';
 +$string['revert_done'] = 'The field {$a} is a text field again.';
 diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.php
 --- a/lang/pt_br/profilefield_brcpf.php
@@ -680,7 +691,7 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
  $string['privacy:metadata:cpf:userid'] = 'O ID do usuário cujo CPF está armazenado.';
  $string['requirevalidation'] = 'Exige validação do CPF';
 +$string['revert'] = 'Voltar para texto';
-+$string['revert_confirm'] = 'Voltar o campo {$a} para texto? Os valores são mantidos, mas a validação do CPF e a máscara deixam de funcionar neste campo.';
++$string['revert_confirm'] = 'Voltar o campo {$a} para texto? Os valores gravados agora são mantidos, mas a validação do CPF e a máscara deixam de funcionar neste campo. Valores que outros plugins alteraram ou apagaram depois da conversão não voltam.';
 +$string['revert_done'] = 'O campo {$a} voltou a ser de texto.';
 diff -ruN a/tests/converter_test.php b/tests/converter_test.php
 --- a/tests/converter_test.php
@@ -953,11 +964,11 @@ diff -ruN a/version.php b/version.php
  defined('MOODLE_INTERNAL') || die();
  
 -$plugin->version    = 2026121200;
-+$plugin->version    = 2026121201;
++$plugin->version    = 2026121202;
  $plugin->requires   = 2024100700;  // Moodle 4.5.
 -$plugin->supported  = [405, 502];
 +$plugin->supported  = [405, 503];
  $plugin->component  = 'profilefield_brcpf';
  $plugin->maturity   = MATURITY_STABLE;
 -$plugin->release    = '2.1.2';
-+$plugin->release    = '2.2.0';
++$plugin->release    = '2.2.1';

@@ -34,9 +34,11 @@ final class fieldcheck_test extends \advanced_testcase {
         global $CFG;
         require_once($CFG->dirroot . '/user/profile/lib.php');
         $this->resetAfterTest();
+        set_config('field_lock_idnumber', 'locked', 'auth_manual');
+        set_config('field_lock_idnumber', 'locked', 'auth_email');
         $this->getDataGenerator()->create_custom_profile_field(array_merge([
             'datatype' => 'brcpf', 'shortname' => 'cpf', 'name' => 'CPF',
-            'required' => 1, 'locked' => 0, 'visible' => PROFILE_VISIBLE_PRIVATE,
+            'required' => 1, 'locked' => 0, 'visible' => PROFILE_VISIBLE_PRIVATE, 'signup' => 1,
         ], $options));
     }
 
@@ -77,6 +79,44 @@ final class fieldcheck_test extends \advanced_testcase {
         $this->create_field(['param1' => 1]);
 
         $this->assertFalse(fieldcheck::blocks_sync());
+    }
+
+    public function test_field_missing_from_signup_is_reported(): void {
+        $this->create_field(['signup' => 0]);
+
+        $this->assertSame(['signup'], array_keys(fieldcheck::problems()));
+        $this->assertFalse(fieldcheck::blocks_sync());
+    }
+
+    public function test_second_cpf_input_field_is_reported(): void {
+        $this->create_field([]);
+        $this->getDataGenerator()->create_custom_profile_field([
+            'datatype' => 'brcpf', 'shortname' => 'cpf2', 'name' => 'Outro CPF',
+        ]);
+
+        $this->assertSame(['multiplefields'], array_keys(fieldcheck::problems()));
+    }
+
+    public function test_enabled_login_method_without_idnumber_lock_is_reported(): void {
+        $this->create_field([]);
+        set_config('auth', 'email');
+        set_config('field_lock_idnumber', 'unlocked', 'auth_manual');
+        set_config('field_lock_idnumber', 'locked', 'auth_email');
+
+        $problems = fieldcheck::problems();
+
+        $this->assertSame(['idnumberunlocked'], array_keys($problems));
+        $this->assertStringContainsString('manual', $problems['idnumberunlocked']);
+        $this->assertStringNotContainsString('email', $problems['idnumberunlocked']);
+        $this->assertFalse(fieldcheck::blocks_sync());
+    }
+
+    public function test_disabled_login_method_is_not_checked(): void {
+        $this->create_field([]);
+        set_config('auth', '');
+        set_config('field_lock_idnumber', 'unlocked', 'auth_email');
+
+        $this->assertSame([], fieldcheck::problems());
     }
 
     public function test_missing_field_is_reported(): void {
