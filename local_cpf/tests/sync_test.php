@@ -654,4 +654,41 @@ final class sync_test extends \advanced_testcase {
         $this->assertSame('52998224725', $this->get_cpf($user->id));
         $this->assertSame('52998224725', $this->get_idnumber($user->id));
     }
+
+    public function test_unconfirmed_account_is_synced(): void {
+        // Decisão do responsável: outra plataforma precisa achar a pessoa pelo idnumber
+        // logo depois do cadastro, antes de ela confirmar o e-mail.
+        $user = $this->create_plain_user(['confirmed' => 0]);
+        $this->set_cpf_raw($user->id, '52998224725');
+
+        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($user->id));
+
+        $this->assertSame('52998224725', $this->get_idnumber($user->id));
+    }
+
+    public function test_expired_unconfirmed_account_frees_cpf(): void {
+        // A tarefa do núcleo "Apagar usuários não confirmados" apaga a conta vencida,
+        // os dados do perfil (o CPF) e limpa o idnumber; o CPF fica livre para a pessoa certa.
+        global $CFG, $DB;
+
+        $old = $this->create_plain_user(['confirmed' => 0]);
+        $this->set_cpf_raw($old->id, '52998224725');
+        sync::process_user($old->id);
+        $DB->set_field('user', 'timecreated', time() - 8 * DAYSECS, ['id' => $old->id]);
+
+        $CFG->deleteunconfirmed = 168;
+        $task = new \core\task\delete_unconfirmed_users_task();
+        ob_start();
+        $task->execute();
+        ob_end_clean();
+
+        $this->assertTrue((bool) $DB->get_field('user', 'deleted', ['id' => $old->id]));
+        $this->assertSame('', $this->get_idnumber($old->id));
+        $this->assertNull($this->get_cpf($old->id));
+
+        $new = $this->create_plain_user();
+        $this->set_cpf_raw($new->id, '52998224725');
+        $this->assertSame(sync::STATUS_SYNCED, sync::process_user($new->id));
+        $this->assertSame('52998224725', $this->get_idnumber($new->id));
+    }
 }

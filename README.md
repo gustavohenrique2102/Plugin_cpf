@@ -37,6 +37,12 @@ O `idnumber` não tem vida própria: ele só repete o campo CPF.
 - Gravações concorrentes: as gravações só acontecem se o CPF ainda for o que foi conferido (a
   condição vai na própria gravação). Se alguém corrigir o CPF no meio, nada daquele grupo é
   apagado e a conta é conferida de novo.
+- **Conta com e-mail ainda não confirmado também é espelhada**, logo no cadastro (decisão do
+  responsável: outra plataforma precisa achar a pessoa pelo `idnumber` antes da confirmação). Se a
+  conta nunca for confirmada, a tarefa do Moodle "Apagar usuários não confirmados" (Administração
+  do site > Servidor > Limpeza do sistema, padrão de 168 horas) exclui a conta, apaga o CPF e
+  limpa o `idnumber`, e o CPF fica livre de novo. Mantenha essa opção ligada. A outra plataforma,
+  se quiser, pode olhar o campo `confirmed` do usuário.
 - **Quando roda:** no cadastro, na edição do perfil, no login e numa tarefa agendada diária (3h17),
   **depois que a sincronização automática é ligada**. Ela vem desligada na instalação. O comando
   `local/cpf/cli/sync.php` funciona sempre.

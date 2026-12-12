@@ -16,7 +16,7 @@ sem depender do histórico da conversa. Atualize a cada mudança relevante.
 ## 2. Ambiente
 
 - **Instituição:** Escola Superior da Defensoria Pública de MG (o site de logout redireciona para `escolasuperior.defensoria.mg.def.br`).
-- **Moodle:** compatibilidade exigida **da 5.0 à 5.3**. **A versão de produção não foi informada.**
+- **Moodle:** compatibilidade exigida **da 5.0 à 5.3**. **Produção: Moodle 5.2.** O 5.3 entra para já estar pronto para a próxima atualização.
 - **Campo atual:** campo personalizado de perfil do tipo **texto**, *shortname* `cpf`, com "dado único" ligado. Os dados indicam comprimento máximo 11, o que cortou os CPFs.
 - **`idnumber`:** não é usado para nada hoje, então pode ser sobrescrito. Confirmado pelo responsável.
 - **Login:** além de manual e e-mail, há login por outras plataformas.
@@ -73,7 +73,7 @@ Material para o autor, em duas partes independentes: [correcao-brcpf.md](correca
 | # | Item | Situação |
 |---|---|---|
 | 1 | Cadastro revela que o CPF existe | Mantido, por decisão do responsável |
-| 2 | Titularidade e contas não confirmadas | **Pendente: decisão do responsável** sobre sincronizar só depois da confirmação do e-mail |
+| 2 | Titularidade e contas não confirmadas | **Decidido pelo responsável: espelhar mesmo sem confirmação**, porque outra plataforma precisa achar a pessoa pelo `idnumber` logo depois do cadastro. Alguém digitar por engano o CPF de outra pessoa no cadastro foi julgado improvável demais para justificar mudança no plugin. A conta não confirmada é excluída pelo Moodle depois de 168 horas (CPF e `idnumber` somem junto; há teste) |
 | 3 | Exposição do CPF | O objetivo é justamente tornar o CPF pesquisável. A conferência agora avisa se o campo estiver "Visível para todos" |
 | 4 | Linha de comando imprime CPF | Escape das colunas corrigido. Aviso no README para não guardar a saída |
 | 5 | Erro de banco pode mostrar o CPF | Corrigido: o log registra só o tipo do erro |
@@ -154,8 +154,9 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 ## 9. O que NÃO foi feito, ou está pendente
 
 **Decisões do responsável:**
-- [ ] Item 2 da auditoria 1: sincronizar só depois da confirmação do e-mail?
-- [ ] Informar a versão do Moodle de produção.
+- [x] Item 2 da auditoria 1: espelhar mesmo sem confirmação do e-mail.
+- [x] Versão de produção: 5.2.
+- [ ] Conferir em produção que "Apagar usuários não confirmados" está ligado (padrão 168 horas).
 
 **No site de produção (com o responsável):**
 - [ ] Seguir o README: instalar o brcpf, converter o campo, instalar o local_cpf, simular e executar, ligar a sincronização automática, bloquear o `idnumber` em cada método e trocar o script.
