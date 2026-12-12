@@ -53,9 +53,11 @@ into a CPF input field: it keeps its id, short name, name, category, settings
 and the values users already entered. Only the type changes, and CPF
 validation is turned on.
 
-1. Go to **Site admin > Users > User profile fields** and follow the link
-   **Convert a field to CPF input** at the bottom of the page
-   (or open `user/profile/field/brcpf/convert.php`).
+1. Go to **Site admin > Users > Accounts > User profile fields**, choose
+   **Create a new profile field > CPF input** and click **Convert an existing
+   field** (the other button, **Create a new CPF input field**, shows the usual
+   form). The conversion page can also be opened directly:
+   `user/profile/field/brcpf/convert.php`.
 2. Click **Simulate the conversion** next to the field. Nothing is changed:
    the page counts valid, invalid, repeated (same CPF in more than one
    account) and empty values.
@@ -75,8 +77,9 @@ php user/profile/field/brcpf/cli/convert_field.php --field=cpf --to=text --execu
 
 **Em português:** o Moodle não deixa trocar o tipo de um campo que já existe.
 Se o seu site já guarda o CPF num campo de **texto**, em **Administração do
-site > Usuários > Campos de perfil do usuário** use o link **Converter um
-campo para CPF input**, clique em **Simular a conversão** e confirme. O campo
+site > Usuários > Contas > Campos de perfil do usuário** escolha **Criar um
+novo campo de perfil > Campo de CPF**, clique em **Converter um campo
+existente**, depois em **Simular a conversão** e confirme. O campo
 mantém nome, nome breve, configurações e os valores já digitados; só o tipo
 muda. Dá para voltar para texto na mesma página.
 

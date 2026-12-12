@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.2.2] - 2026-12-12
+### Changed
+- A new CPF input field starts with two buttons: **Convert an existing field**
+  (opens the conversion page) and **Create a new CPF input field** (shows the
+  rest of the form). Creating a second field when the CPF is already stored in
+  a text field would keep it in two places. Editing an existing field is not
+  affected. Without JavaScript, the buttons are shown above the whole form.
+- The notice that linked to the conversion page from the bottom of
+  Site administration > Users > User profile fields was removed (the
+  conversion page is reached from the new field form, or directly).
+- Brazilian Portuguese: the type is called "Campo de CPF" everywhere (the
+  plugin name already was), instead of "CPF input".
+
 ## [2.2.1] - 2026-12-12
 ### Changed
 - The conversion page only applies a change sent by POST (the Moodle

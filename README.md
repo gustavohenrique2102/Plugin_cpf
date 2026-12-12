@@ -71,8 +71,11 @@ Copie a pasta `profilefield_brcpf/` e abra *Administração do site > Notificaç
 
 O Moodle não deixa trocar o tipo de um campo pela tela de editar campo. O brcpf faz isso:
 
-1. Abra *Administração do site > Usuários > Campos de perfil do usuário*.
-2. No fim da página, clique em **Converter um campo para CPF input**.
+1. Abra *Administração do site > Usuários > Contas > Campos de perfil do usuário*.
+2. Clique em *Criar um novo campo de perfil > Campo de CPF*. A janela abre com dois botões:
+   clique em **Converter um campo existente** (o outro, **Criar um Campo de CPF novo**, abre o
+   formulário de sempre). Não crie um campo novo: o CPF ficaria guardado em dois campos.
+   A página de conversão também abre direto em `/user/profile/field/brcpf/convert.php`.
 3. Ao lado do campo CPF, clique em **Simular a conversão**. Nada é alterado: a página mostra quantos
    CPFs são válidos, inválidos, repetidos e vazios.
 4. Confirme. O campo continua com o mesmo nome breve (`cpf`), nome, configurações e valores; só o

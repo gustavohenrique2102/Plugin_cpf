@@ -22,22 +22,24 @@
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-$string['convert_confirm'] = 'Converter o campo {$a} para CPF input? Só o tipo muda; os valores que os usuários digitaram são mantidos.';
-$string['convert_cpffields'] = 'Campos do tipo CPF input';
-$string['convert_done'] = 'O campo {$a} agora é do tipo CPF input.';
-$string['convert_intro'] = 'O Moodle não deixa trocar o tipo de um campo de perfil que já existe. Aqui um campo de texto existente pode virar um campo CPF input: ele mantém o nome, o nome breve, as configurações e os valores que os usuários já digitaram, e a validação do CPF é ligada. Ele pode voltar a ser texto depois.';
-$string['convert_link'] = 'Converter um campo para CPF input';
+$string['convert_confirm'] = 'Converter o campo {$a} para o tipo Campo de CPF? Só o tipo muda; os valores que os usuários digitaram são mantidos.';
+$string['convert_cpffields'] = 'Campos do tipo Campo de CPF';
+$string['convert_done'] = 'O campo {$a} agora é do tipo Campo de CPF.';
+$string['convert_intro'] = 'O Moodle não deixa trocar o tipo de um campo de perfil que já existe. Aqui um campo de texto existente pode virar um Campo de CPF: ele mantém o nome, o nome breve, as configurações e os valores que os usuários já digitaram, e a validação do CPF é ligada. Ele pode voltar a ser texto depois.';
 $string['convert_notext'] = 'Não há campos de texto.';
-$string['convert_notice'] = 'CPF input: um campo de texto existente pode ser convertido para CPF input, ou voltar a ser texto.';
 $string['convert_simulate'] = 'Simular a conversão';
 $string['convert_textfields'] = 'Campos de texto';
-$string['convert_title'] = 'Converter campos de perfil para CPF input';
-$string['converter_nobrcpf'] = 'Não há campos do tipo CPF input.';
+$string['convert_title'] = 'Converter campos de perfil para Campo de CPF';
+$string['converter_nobrcpf'] = 'Não há campos do tipo Campo de CPF.';
 $string['converter_nofield'] = 'Campo de perfil não encontrado.';
-$string['converter_notbrcpf'] = 'Só campos do tipo CPF input podem voltar para texto. Este campo é do tipo "{$a}".';
-$string['converter_nottext'] = 'Só campos de texto podem ser convertidos para CPF input. Este campo é do tipo "{$a}".';
+$string['converter_notbrcpf'] = 'Só campos do tipo Campo de CPF podem voltar para texto. Este campo é do tipo "{$a}".';
+$string['converter_nottext'] = 'Só campos de texto podem ser convertidos para Campo de CPF. Este campo é do tipo "{$a}".';
 $string['cpfexists'] = 'CPF já existe';
 $string['invalidcpf'] = 'CPF inválido';
+$string['newfield_convertbutton'] = 'Converter um campo existente';
+$string['newfield_createbutton'] = 'Criar um Campo de CPF novo';
+$string['newfield_hint'] = 'Se o site já guarda o CPF num campo de texto, converta esse campo: um campo novo deixaria o CPF guardado em dois lugares.';
+$string['newfield_question'] = 'Como você quer adicionar o Campo de CPF?';
 $string['pluginname'] = 'Campo de CPF';
 $string['preview_duplicate'] = 'CPFs repetidos (contas cujo CPF também está em outra conta)';
 $string['preview_empty'] = 'Valores vazios';

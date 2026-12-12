@@ -1,9 +1,22 @@
 diff -ruN a/CHANGES.md b/CHANGES.md
---- a/CHANGES.md
-+++ b/CHANGES.md
-@@ -1,5 +1,32 @@
+--- a/CHANGES.md	2026-12-12 19:21:42.046479225 +0000
++++ b/CHANGES.md	2026-12-12 19:21:42.048434182 +0000
+@@ -1,5 +1,45 @@
  # Changelog
  
++## [2.2.2] - 2026-12-12
++### Changed
++- A new CPF input field starts with two buttons: **Convert an existing field**
++  (opens the conversion page) and **Create a new CPF input field** (shows the
++  rest of the form). Creating a second field when the CPF is already stored in
++  a text field would keep it in two places. Editing an existing field is not
++  affected. Without JavaScript, the buttons are shown above the whole form.
++- The notice that linked to the conversion page from the bottom of
++  Site administration > Users > User profile fields was removed (the
++  conversion page is reached from the new field form, or directly).
++- Brazilian Portuguese: the type is called "Campo de CPF" everywhere (the
++  plugin name already was), instead of "CPF input".
++
 +## [2.2.1] - 2026-12-12
 +### Changed
 +- The conversion page only applies a change sent by POST (the Moodle
@@ -35,8 +48,8 @@ diff -ruN a/CHANGES.md b/CHANGES.md
  ### Fixed
  - CPF validation no longer pads the value with leading zeros. Values without
 diff -ruN a/README.md b/README.md
---- a/README.md
-+++ b/README.md
+--- a/README.md	2026-12-12 19:21:42.046499592 +0000
++++ b/README.md	2026-12-12 19:21:42.048459420 +0000
 @@ -6,7 +6,7 @@
  
  Compatibility
@@ -46,7 +59,7 @@ diff -ruN a/README.md b/README.md
  
  The Cadastro de Pessoas Físicas (CPF) – Portuguese for Natural Persons Register – is a number attributed by the Brazilian revenue agency (Receita Federal – Federal Revenue) to both Brazilians and resident aliens who pay taxes or take part, directly or indirectly, in activities that provide revenue for any of the dozens of different types of taxes existing in Brazil.
  
-@@ -44,6 +44,42 @@
+@@ -44,6 +44,45 @@
  * Uncompress to user/profile/field/brcpf
  * Go to **Notifications**
  
@@ -59,9 +72,11 @@ diff -ruN a/README.md b/README.md
 +and the values users already entered. Only the type changes, and CPF
 +validation is turned on.
 +
-+1. Go to **Site admin > Users > User profile fields** and follow the link
-+   **Convert a field to CPF input** at the bottom of the page
-+   (or open `user/profile/field/brcpf/convert.php`).
++1. Go to **Site admin > Users > Accounts > User profile fields**, choose
++   **Create a new profile field > CPF input** and click **Convert an existing
++   field** (the other button, **Create a new CPF input field**, shows the usual
++   form). The conversion page can also be opened directly:
++   `user/profile/field/brcpf/convert.php`.
 +2. Click **Simulate the conversion** next to the field. Nothing is changed:
 +   the page counts valid, invalid, repeated (same CPF in more than one
 +   account) and empty values.
@@ -81,17 +96,87 @@ diff -ruN a/README.md b/README.md
 +
 +**Em português:** o Moodle não deixa trocar o tipo de um campo que já existe.
 +Se o seu site já guarda o CPF num campo de **texto**, em **Administração do
-+site > Usuários > Campos de perfil do usuário** use o link **Converter um
-+campo para CPF input**, clique em **Simular a conversão** e confirme. O campo
++site > Usuários > Contas > Campos de perfil do usuário** escolha **Criar um
++novo campo de perfil > Campo de CPF**, clique em **Converter um campo
++existente**, depois em **Simular a conversão** e confirme. O campo
 +mantém nome, nome breve, configurações e os valores já digitados; só o tipo
 +muda. Dá para voltar para texto na mesma página.
 +
  Migrating data from an old CPF field
  ---
  
+diff -ruN a/amd/build/new_field_choice.min.js b/amd/build/new_field_choice.min.js
+--- a/amd/build/new_field_choice.min.js	1970-01-01 00:00:00.000000000 +0000
++++ b/amd/build/new_field_choice.min.js	2026-12-12 19:21:42.048509902 +0000
+@@ -0,0 +1,2 @@
++define("profilefield_brcpf/new_field_choice",["exports"],(function(_exports){Object.defineProperty(_exports,"__esModule",{value:!0}),_exports.init=void 0;_exports.init=choiceId=>{const choice=document.getElementById(choiceId),form=choice?choice.closest("form"):null;if(!form)return;const dialogue=form.closest(".modal-content"),hidden=[...form.querySelectorAll(":scope > fieldset, :scope > .collapsible-actions")];dialogue&&hidden.push(...dialogue.querySelectorAll('.modal-footer [data-action="save"]')),hidden.forEach((element=>element.classList.add("d-none"))),choice.querySelector('[data-action="profilefield_brcpf-create"]').addEventListener("click",(()=>{hidden.forEach((element=>element.classList.remove("d-none"))),choice.classList.add("d-none");const first=form.querySelector('input[name="shortname"]');first&&first.focus()}))}}));
++//# sourceMappingURL=new_field_choice.min.js.map
+diff -ruN a/amd/build/new_field_choice.min.js.map b/amd/build/new_field_choice.min.js.map
+--- a/amd/build/new_field_choice.min.js.map	1970-01-01 00:00:00.000000000 +0000
++++ b/amd/build/new_field_choice.min.js.map	2026-12-12 19:21:42.048522279 +0000
+@@ -0,0 +1 @@
++{"version":3,"file":"new_field_choice.min.js","sources":["../src/new_field_choice.js"],"sourcesContent":["// This file is part of Moodle - http://moodle.org/\n//\n// Moodle is free software: you can redistribute it and/or modify\n// it under the terms of the GNU General Public License as published by\n// the Free Software Foundation, either version 3 of the License, or\n// (at your option) any later version.\n//\n// Moodle is distributed in the hope that it will be useful,\n// but WITHOUT ANY WARRANTY; without even the implied warranty of\n// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n// GNU General Public License for more details.\n//\n// You should have received a copy of the GNU General Public License\n// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.\n\n/**\n * New CPF input field: choose between converting an existing field and creating a new one.\n *\n * The rest of the form (and the Save button of the dialogue) stays hidden until\n * \"Create a new field\" is clicked.\n *\n * @module     profilefield_brcpf/new_field_choice\n * @copyright  2026 Thiago Serrao\n * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later\n */\n\n/**\n * Sets up the choice block.\n *\n * @param {string} choiceId Id of the choice block.\n */\nexport const init = (choiceId) => {\n    const choice = document.getElementById(choiceId);\n    const form = choice ? choice.closest('form') : null;\n    if (!form) {\n        return;\n    }\n    const dialogue = form.closest('.modal-content');\n    const hidden = [...form.querySelectorAll(':scope > fieldset, :scope > .collapsible-actions')];\n    if (dialogue) {\n        hidden.push(...dialogue.querySelectorAll('.modal-footer [data-action=\"save\"]'));\n    }\n    hidden.forEach((element) => element.classList.add('d-none'));\n\n    choice.querySelector('[data-action=\"profilefield_brcpf-create\"]').addEventListener('click', () => {\n        hidden.forEach((element) => element.classList.remove('d-none'));\n        choice.classList.add('d-none');\n        const first = form.querySelector('input[name=\"shortname\"]');\n        if (first) {\n            first.focus();\n        }\n    });\n};\n"],"names":[],"mappings":""}
+\ No newline at end of file
+diff -ruN a/amd/src/new_field_choice.js b/amd/src/new_field_choice.js
+--- a/amd/src/new_field_choice.js	1970-01-01 00:00:00.000000000 +0000
++++ b/amd/src/new_field_choice.js	2026-12-12 19:21:42.048641070 +0000
+@@ -0,0 +1,53 @@
++// This file is part of Moodle - http://moodle.org/
++//
++// Moodle is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// Moodle is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
++
++/**
++ * New CPF input field: choose between converting an existing field and creating a new one.
++ *
++ * The rest of the form (and the Save button of the dialogue) stays hidden until
++ * "Create a new field" is clicked.
++ *
++ * @module     profilefield_brcpf/new_field_choice
++ * @copyright  2026 Thiago Serrao
++ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
++ */
++
++/**
++ * Sets up the choice block.
++ *
++ * @param {string} choiceId Id of the choice block.
++ */
++export const init = (choiceId) => {
++    const choice = document.getElementById(choiceId);
++    const form = choice ? choice.closest('form') : null;
++    if (!form) {
++        return;
++    }
++    const dialogue = form.closest('.modal-content');
++    const hidden = [...form.querySelectorAll(':scope > fieldset, :scope > .collapsible-actions')];
++    if (dialogue) {
++        hidden.push(...dialogue.querySelectorAll('.modal-footer [data-action="save"]'));
++    }
++    hidden.forEach((element) => element.classList.add('d-none'));
++
++    choice.querySelector('[data-action="profilefield_brcpf-create"]').addEventListener('click', () => {
++        hidden.forEach((element) => element.classList.remove('d-none'));
++        choice.classList.add('d-none');
++        const first = form.querySelector('input[name="shortname"]');
++        if (first) {
++            first.focus();
++        }
++    });
++};
 diff -ruN a/classes/converter.php b/classes/converter.php
---- a/classes/converter.php
-+++ b/classes/converter.php
+--- a/classes/converter.php	1970-01-01 00:00:00.000000000 +0000
++++ b/classes/converter.php	2026-12-12 19:21:42.048723155 +0000
 @@ -0,0 +1,171 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -264,72 +349,9 @@ diff -ruN a/classes/converter.php b/classes/converter.php
 +        \core\event\user_info_field_updated::create_from_field($field)->trigger();
 +    }
 +}
-diff -ruN a/classes/hook_callbacks.php b/classes/hook_callbacks.php
---- a/classes/hook_callbacks.php
-+++ b/classes/hook_callbacks.php
-@@ -0,0 +1,59 @@
-+<?php
-+// This file is part of Moodle - https://moodle.org/
-+//
-+// Moodle is free software: you can redistribute it and/or modify
-+// it under the terms of the GNU General Public License as published by
-+// the Free Software Foundation, either version 3 of the License, or
-+// (at your option) any later version.
-+//
-+// Moodle is distributed in the hope that it will be useful,
-+// but WITHOUT ANY WARRANTY; without even the implied warranty of
-+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-+// GNU General Public License for more details.
-+//
-+// You should have received a copy of the GNU General Public License
-+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
-+
-+namespace profilefield_brcpf;
-+
-+use core\hook\output\after_standard_main_region_html_generation;
-+
-+/**
-+ * Hook callbacks for profilefield_brcpf.
-+ *
-+ * @package   profilefield_brcpf
-+ * @copyright 2026 Thiago Serrao
-+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
-+ */
-+class hook_callbacks {
-+    /**
-+     * Adds a link to the field conversion page on the "User profile fields" page.
-+     *
-+     * Moodle does not let the type of an existing field be changed, so the link
-+     * is the way into the conversion without changing Moodle code.
-+     *
-+     * @param after_standard_main_region_html_generation $hook
-+     */
-+    public static function after_standard_main_region_html_generation(after_standard_main_region_html_generation $hook): void {
-+        global $PAGE;
-+        if (during_initial_install() || !isloggedin() || !$PAGE->has_set_url()) {
-+            return;
-+        }
-+        $profilefields = new \moodle_url('/user/profile/index.php');
-+        if (!$PAGE->url->compare($profilefields, URL_MATCH_EXACT)) {
-+            return;
-+        }
-+        if (!has_capability('moodle/site:config', \context_system::instance())) {
-+            return;
-+        }
-+        $link = \html_writer::link(
-+            new \moodle_url('/user/profile/field/brcpf/convert.php'),
-+            get_string('convert_link', 'profilefield_brcpf')
-+        );
-+        $hook->add_html($hook->renderer->notification(
-+            get_string('convert_notice', 'profilefield_brcpf') . ' ' . $link,
-+            \core\output\notification::NOTIFY_INFO,
-+            false
-+        ));
-+    }
-+}
 diff -ruN a/cli/convert_field.php b/cli/convert_field.php
---- a/cli/convert_field.php
-+++ b/cli/convert_field.php
+--- a/cli/convert_field.php	1970-01-01 00:00:00.000000000 +0000
++++ b/cli/convert_field.php	2026-12-12 19:21:42.048778436 +0000
 @@ -0,0 +1,94 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -426,8 +448,8 @@ diff -ruN a/cli/convert_field.php b/cli/convert_field.php
 +    cli_writeln(get_string('revert_done', 'profilefield_brcpf', $field->shortname));
 +}
 diff -ruN a/convert.php b/convert.php
---- a/convert.php
-+++ b/convert.php
+--- a/convert.php	1970-01-01 00:00:00.000000000 +0000
++++ b/convert.php	2026-12-12 19:21:42.048393598 +0000
 @@ -0,0 +1,147 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -576,46 +598,80 @@ diff -ruN a/convert.php b/convert.php
 +}
 +
 +echo $OUTPUT->footer();
-diff -ruN a/db/hooks.php b/db/hooks.php
---- a/db/hooks.php
-+++ b/db/hooks.php
-@@ -0,0 +1,32 @@
-+<?php
-+// This file is part of Moodle - https://moodle.org/
-+//
-+// Moodle is free software: you can redistribute it and/or modify
-+// it under the terms of the GNU General Public License as published by
-+// the Free Software Foundation, either version 3 of the License, or
-+// (at your option) any later version.
-+//
-+// Moodle is distributed in the hope that it will be useful,
-+// but WITHOUT ANY WARRANTY; without even the implied warranty of
-+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-+// GNU General Public License for more details.
-+//
-+// You should have received a copy of the GNU General Public License
-+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+diff -ruN a/define.class.php b/define.class.php
+--- a/define.class.php	2026-12-12 19:21:42.046784043 +0000
++++ b/define.class.php	2026-12-12 19:21:42.048333987 +0000
+@@ -30,6 +30,66 @@
+  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+  */
+ class profile_define_brcpf extends profile_define_base {
++    /** Id of the block that asks whether to convert an existing field or create a new one. */
++    public const CHOICE_ID = 'profilefield_brcpf_newfield_choice';
 +
-+/**
-+ * Hook callbacks for profilefield_brcpf.
-+ *
-+ * @package   profilefield_brcpf
-+ * @copyright 2026 Thiago Serrao
-+ * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
-+ */
++    /** @var HTML_QuickForm_html|null The choice block. */
++    protected $choice = null;
 +
-+defined('MOODLE_INTERNAL') || die();
++    /**
++     * Builds the field-settings form.
++     *
++     * A new CPF input field starts with a choice between two buttons: convert an
++     * existing field (which opens the conversion page) or create a new field
++     * (which shows the rest of the form). Creating a second field when the CPF is
++     * already stored in a text field would keep it in two places.
++     *
++     * @param MoodleQuickForm $form The form object.
++     */
++    public function define_form(&$form) {
++        $this->choice = $form->addElement('html', self::choice_html());
++        parent::define_form($form);
++    }
 +
-+$callbacks = [
-+    [
-+        'hook' => \core\hook\output\after_standard_main_region_html_generation::class,
-+        'callback' => [\profilefield_brcpf\hook_callbacks::class, 'after_standard_main_region_html_generation'],
-+    ],
-+];
++    /**
++     * Shows the choice only when a new field is being created.
++     *
++     * @param MoodleQuickForm $mform The form object.
++     */
++    public function define_after_data(&$mform) {
++        global $PAGE;
++        parent::define_after_data($mform);
++        if (!empty($mform->getElementValue('id'))) {
++            $this->choice->setText('');
++            return;
++        }
++        // Without JavaScript the buttons still work and the form stays visible.
++        $PAGE->requires->js_call_amd('profilefield_brcpf/new_field_choice', 'init', [self::CHOICE_ID]);
++    }
++
++    /**
++     * HTML of the choice block.
++     *
++     * @return string
++     */
++    public static function choice_html(): string {
++        $convert = html_writer::link(
++            new moodle_url('/user/profile/field/brcpf/convert.php'),
++            get_string('newfield_convertbutton', 'profilefield_brcpf'),
++            ['class' => 'btn btn-primary me-2 mb-2']
++        );
++        $create = html_writer::tag('button', get_string('newfield_createbutton', 'profilefield_brcpf'), [
++            'type' => 'button', 'class' => 'btn btn-secondary mb-2', 'data-action' => 'profilefield_brcpf-create',
++        ]);
++        return html_writer::div(
++            html_writer::tag('p', html_writer::tag('strong', get_string('newfield_question', 'profilefield_brcpf'))) .
++            html_writer::div($convert . $create) .
++            html_writer::tag('p', get_string('newfield_hint', 'profilefield_brcpf'), ['class' => 'text-muted mb-0']),
++            'mb-3',
++            ['id' => self::CHOICE_ID]
++        );
++    }
++
+     /**
+      * Adds the default-value input to the field-settings form.
+      *
 diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
---- a/lang/en/profilefield_brcpf.php
-+++ b/lang/en/profilefield_brcpf.php
-@@ -22,9 +22,30 @@
+--- a/lang/en/profilefield_brcpf.php	2026-12-12 19:21:42.046838257 +0000
++++ b/lang/en/profilefield_brcpf.php	2026-12-12 19:21:42.048867272 +0000
+@@ -22,9 +22,32 @@
   * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
   */
  
@@ -623,9 +679,7 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
 +$string['convert_cpffields'] = 'CPF input fields';
 +$string['convert_done'] = 'The field {$a} is now a CPF input field.';
 +$string['convert_intro'] = 'Moodle does not let you change the type of an existing profile field. Here an existing text field can be turned into a CPF input field: it keeps its name, short name, settings and the values users already entered, and CPF validation is turned on. It can be switched back to text later.';
-+$string['convert_link'] = 'Convert a field to CPF input';
 +$string['convert_notext'] = 'There are no text fields.';
-+$string['convert_notice'] = 'CPF input: an existing text field can be converted to CPF input, or switched back.';
 +$string['convert_simulate'] = 'Simulate the conversion';
 +$string['convert_textfields'] = 'Text fields';
 +$string['convert_title'] = 'Convert profile fields to CPF input';
@@ -635,6 +689,10 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
 +$string['converter_nottext'] = 'Only text fields can be converted to CPF input. This field is of type "{$a}".';
  $string['cpfexists'] = 'CPF already exists';
  $string['invalidcpf'] = 'Invalid CPF';
++$string['newfield_convertbutton'] = 'Convert an existing field';
++$string['newfield_createbutton'] = 'Create a new CPF input field';
++$string['newfield_hint'] = 'If the site already stores CPFs in a text field, convert that field: a new field would keep the CPF in two places.';
++$string['newfield_question'] = 'How do you want to add the CPF input field?';
  $string['pluginname'] = 'CPF input';
 +$string['preview_duplicate'] = 'Repeated CPFs (accounts whose CPF is also stored for another account)';
 +$string['preview_empty'] = 'Empty values';
@@ -646,7 +704,7 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
  $string['privacy:metadata'] = 'The CPF profile field stores CPF values in the Moodle user profile subsystem.';
  $string['privacy:metadata:cpf:data'] = 'The user\'s CPF value.';
  $string['privacy:metadata:cpf:dataformat'] = 'The format used to store the CPF value.';
-@@ -32,3 +53,6 @@
+@@ -32,3 +55,6 @@
  $string['privacy:metadata:cpf:tableexplanation'] = 'CPF values entered by users in this profile field.';
  $string['privacy:metadata:cpf:userid'] = 'The ID of the user whose CPF is stored.';
  $string['requirevalidation'] = 'Require CPF validation';
@@ -654,28 +712,30 @@ diff -ruN a/lang/en/profilefield_brcpf.php b/lang/en/profilefield_brcpf.php
 +$string['revert_confirm'] = 'Switch the field {$a} back to a text field? The values currently stored are kept, but CPF validation and the mask stop working on this field. Values that other plugins changed or deleted after the conversion are not brought back.';
 +$string['revert_done'] = 'The field {$a} is a text field again.';
 diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.php
---- a/lang/pt_br/profilefield_brcpf.php
-+++ b/lang/pt_br/profilefield_brcpf.php
-@@ -22,9 +22,30 @@
+--- a/lang/pt_br/profilefield_brcpf.php	2026-12-12 19:21:42.046857974 +0000
++++ b/lang/pt_br/profilefield_brcpf.php	2026-12-12 19:21:42.048891337 +0000
+@@ -22,9 +22,32 @@
   * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
   */
  
-+$string['convert_confirm'] = 'Converter o campo {$a} para CPF input? Só o tipo muda; os valores que os usuários digitaram são mantidos.';
-+$string['convert_cpffields'] = 'Campos do tipo CPF input';
-+$string['convert_done'] = 'O campo {$a} agora é do tipo CPF input.';
-+$string['convert_intro'] = 'O Moodle não deixa trocar o tipo de um campo de perfil que já existe. Aqui um campo de texto existente pode virar um campo CPF input: ele mantém o nome, o nome breve, as configurações e os valores que os usuários já digitaram, e a validação do CPF é ligada. Ele pode voltar a ser texto depois.';
-+$string['convert_link'] = 'Converter um campo para CPF input';
++$string['convert_confirm'] = 'Converter o campo {$a} para o tipo Campo de CPF? Só o tipo muda; os valores que os usuários digitaram são mantidos.';
++$string['convert_cpffields'] = 'Campos do tipo Campo de CPF';
++$string['convert_done'] = 'O campo {$a} agora é do tipo Campo de CPF.';
++$string['convert_intro'] = 'O Moodle não deixa trocar o tipo de um campo de perfil que já existe. Aqui um campo de texto existente pode virar um Campo de CPF: ele mantém o nome, o nome breve, as configurações e os valores que os usuários já digitaram, e a validação do CPF é ligada. Ele pode voltar a ser texto depois.';
 +$string['convert_notext'] = 'Não há campos de texto.';
-+$string['convert_notice'] = 'CPF input: um campo de texto existente pode ser convertido para CPF input, ou voltar a ser texto.';
 +$string['convert_simulate'] = 'Simular a conversão';
 +$string['convert_textfields'] = 'Campos de texto';
-+$string['convert_title'] = 'Converter campos de perfil para CPF input';
-+$string['converter_nobrcpf'] = 'Não há campos do tipo CPF input.';
++$string['convert_title'] = 'Converter campos de perfil para Campo de CPF';
++$string['converter_nobrcpf'] = 'Não há campos do tipo Campo de CPF.';
 +$string['converter_nofield'] = 'Campo de perfil não encontrado.';
-+$string['converter_notbrcpf'] = 'Só campos do tipo CPF input podem voltar para texto. Este campo é do tipo "{$a}".';
-+$string['converter_nottext'] = 'Só campos de texto podem ser convertidos para CPF input. Este campo é do tipo "{$a}".';
++$string['converter_notbrcpf'] = 'Só campos do tipo Campo de CPF podem voltar para texto. Este campo é do tipo "{$a}".';
++$string['converter_nottext'] = 'Só campos de texto podem ser convertidos para Campo de CPF. Este campo é do tipo "{$a}".';
  $string['cpfexists'] = 'CPF já existe';
  $string['invalidcpf'] = 'CPF inválido';
++$string['newfield_convertbutton'] = 'Converter um campo existente';
++$string['newfield_createbutton'] = 'Criar um Campo de CPF novo';
++$string['newfield_hint'] = 'Se o site já guarda o CPF num campo de texto, converta esse campo: um campo novo deixaria o CPF guardado em dois lugares.';
++$string['newfield_question'] = 'Como você quer adicionar o Campo de CPF?';
  $string['pluginname'] = 'Campo de CPF';
 +$string['preview_duplicate'] = 'CPFs repetidos (contas cujo CPF também está em outra conta)';
 +$string['preview_empty'] = 'Valores vazios';
@@ -687,7 +747,7 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
  $string['privacy:metadata'] = 'O campo de perfil CPF armazena valores de CPF no subsistema de perfil de usuário do Moodle.';
  $string['privacy:metadata:cpf:data'] = 'O CPF do usuário.';
  $string['privacy:metadata:cpf:dataformat'] = 'O formato usado para armazenar o CPF.';
-@@ -32,3 +53,6 @@
+@@ -32,3 +55,6 @@
  $string['privacy:metadata:cpf:tableexplanation'] = 'Valores de CPF informados pelos usuários neste campo de perfil.';
  $string['privacy:metadata:cpf:userid'] = 'O ID do usuário cujo CPF está armazenado.';
  $string['requirevalidation'] = 'Exige validação do CPF';
@@ -695,8 +755,8 @@ diff -ruN a/lang/pt_br/profilefield_brcpf.php b/lang/pt_br/profilefield_brcpf.ph
 +$string['revert_confirm'] = 'Voltar o campo {$a} para texto? Os valores gravados agora são mantidos, mas a validação do CPF e a máscara deixam de funcionar neste campo. Valores que outros plugins alteraram ou apagaram depois da conversão não voltam.';
 +$string['revert_done'] = 'O campo {$a} voltou a ser de texto.';
 diff -ruN a/tests/converter_test.php b/tests/converter_test.php
---- a/tests/converter_test.php
-+++ b/tests/converter_test.php
+--- a/tests/converter_test.php	1970-01-01 00:00:00.000000000 +0000
++++ b/tests/converter_test.php	2026-12-12 19:21:42.048918446 +0000
 @@ -0,0 +1,190 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
@@ -888,10 +948,10 @@ diff -ruN a/tests/converter_test.php b/tests/converter_test.php
 +        $this->assertSame([(int) $this->field->id], array_keys(converter::convertible_fields()));
 +    }
 +}
-diff -ruN a/tests/hook_callbacks_test.php b/tests/hook_callbacks_test.php
---- a/tests/hook_callbacks_test.php
-+++ b/tests/hook_callbacks_test.php
-@@ -0,0 +1,66 @@
+diff -ruN a/tests/define_test.php b/tests/define_test.php
+--- a/tests/define_test.php	1970-01-01 00:00:00.000000000 +0000
++++ b/tests/define_test.php	2026-12-12 19:21:42.048935729 +0000
+@@ -0,0 +1,79 @@
 +<?php
 +// This file is part of Moodle - https://moodle.org/
 +//
@@ -910,67 +970,80 @@ diff -ruN a/tests/hook_callbacks_test.php b/tests/hook_callbacks_test.php
 +
 +namespace profilefield_brcpf;
 +
-+use core\hook\output\after_standard_main_region_html_generation;
-+
 +/**
-+ * Tests for the link to the conversion page on the "User profile fields" page.
++ * Tests for the field-settings form: choose between converting an existing field and creating a new one.
 + *
 + * @package   profilefield_brcpf
 + * @copyright 2026 Thiago Serrao
 + * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 + */
-+#[\PHPUnit\Framework\Attributes\CoversClass(hook_callbacks::class)]
-+final class hook_callbacks_test extends \advanced_testcase {
++#[\PHPUnit\Framework\Attributes\CoversClass(\profile_define_brcpf::class)]
++final class define_test extends \advanced_testcase {
++    protected function setUp(): void {
++        global $CFG, $PAGE;
++        parent::setUp();
++        require_once($CFG->libdir . '/formslib.php');
++        require_once($CFG->dirroot . '/user/profile/definelib.php');
++        require_once($CFG->dirroot . '/user/profile/field/brcpf/define.class.php');
++        $this->resetAfterTest();
++        $this->setAdminUser();
++        $PAGE->set_url('/user/profile/index.php');
++    }
++
 +    /**
-+     * Runs the callback on a page with the given URL.
++     * Builds the field-settings form as Moodle does and returns its HTML.
 +     *
-+     * @param string $url
-+     * @return string HTML added by the callback.
++     * @param int $id Field id (0 when creating a field).
++     * @return string
 +     */
-+    private function run_on(string $url): string {
++    private function form_html(int $id): string {
++        $mform = new \MoodleQuickForm('profilefield', 'post', '');
++        $mform->addElement('hidden', 'id');
++        $mform->setType('id', PARAM_INT);
++        $define = new \profile_define_brcpf();
++        $define->define_form($mform);
++        $mform->setDefaults(['id' => $id]);
++        $define->define_after_data($mform);
++        return $mform->toHtml();
++    }
++
++    public function test_new_field_starts_with_convert_or_create_buttons(): void {
 +        global $PAGE;
-+        $PAGE->set_url($url);
-+        $PAGE->set_context(\context_system::instance());
-+        $hook = new after_standard_main_region_html_generation($PAGE->get_renderer('core'));
-+        hook_callbacks::after_standard_main_region_html_generation($hook);
-+        return $hook->get_output();
++
++        $html = $this->form_html(0);
++
++        $this->assertStringContainsString(get_string('newfield_question', 'profilefield_brcpf'), $html);
++        $this->assertStringContainsString('/user/profile/field/brcpf/convert.php', $html);
++        $this->assertStringContainsString(get_string('newfield_convertbutton', 'profilefield_brcpf'), $html);
++        $this->assertStringContainsString('data-action="profilefield_brcpf-create"', $html);
++        $this->assertStringContainsString('profilefield_brcpf/new_field_choice', $PAGE->requires->get_end_code());
 +    }
 +
-+    public function test_admin_sees_link_on_profile_fields_page(): void {
-+        $this->resetAfterTest();
-+        $this->setAdminUser();
++    public function test_editing_existing_field_has_no_choice(): void {
++        global $PAGE;
++        $field = $this->getDataGenerator()->create_custom_profile_field([
++            'datatype' => 'brcpf', 'shortname' => 'cpf', 'name' => 'CPF',
++        ]);
 +
-+        $this->assertStringContainsString('/user/profile/field/brcpf/convert.php', $this->run_on('/user/profile/index.php'));
-+    }
++        $html = $this->form_html((int) $field->id);
 +
-+    public function test_link_is_not_shown_on_other_pages(): void {
-+        $this->resetAfterTest();
-+        $this->setAdminUser();
-+
-+        $this->assertSame('', $this->run_on('/user/profile/index.php?action=editfield&id=1'));
-+        $this->assertSame('', $this->run_on('/my/'));
-+    }
-+
-+    public function test_link_is_not_shown_to_other_users(): void {
-+        $this->resetAfterTest();
-+        $this->setUser($this->getDataGenerator()->create_user());
-+
-+        $this->assertSame('', $this->run_on('/user/profile/index.php'));
++        $this->assertStringNotContainsString(get_string('newfield_question', 'profilefield_brcpf'), $html);
++        $this->assertStringNotContainsString('profilefield_brcpf/new_field_choice', $PAGE->requires->get_end_code());
 +    }
 +}
 diff -ruN a/version.php b/version.php
---- a/version.php
-+++ b/version.php
+--- a/version.php	2026-12-12 19:21:42.046931426 +0000
++++ b/version.php	2026-12-12 19:21:42.048410013 +0000
 @@ -24,9 +24,9 @@
  
  defined('MOODLE_INTERNAL') || die();
  
 -$plugin->version    = 2026121200;
-+$plugin->version    = 2026121202;
++$plugin->version    = 2026121203;
  $plugin->requires   = 2024100700;  // Moodle 4.5.
 -$plugin->supported  = [405, 502];
 +$plugin->supported  = [405, 503];
  $plugin->component  = 'profilefield_brcpf';
  $plugin->maturity   = MATURITY_STABLE;
 -$plugin->release    = '2.1.2';
-+$plugin->release    = '2.2.1';
++$plugin->release    = '2.2.2';

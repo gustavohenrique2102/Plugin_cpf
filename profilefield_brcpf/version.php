@@ -24,9 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version    = 2026121202;
+$plugin->version    = 2026121203;
 $plugin->requires   = 2024100700;  // Moodle 4.5.
 $plugin->supported  = [405, 503];
 $plugin->component  = 'profilefield_brcpf';
 $plugin->maturity   = MATURITY_STABLE;
-$plugin->release    = '2.2.1';
+$plugin->release    = '2.2.2';

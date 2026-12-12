@@ -144,10 +144,10 @@ A auditoria também rodou os testes no 5.1.10 e no 5.2.6+ (na versão anterior d
 ## 8. O que foi feito
 
 - [x] `local_cpf` 0.3.4: espelho do campo no `idnumber`, conferência só no campo, CPF repetido apagado de todas as contas, simulação igual à execução, chave de ativação (desligada na instalação), evento de log, erro sem dados pessoais, conferência do campo
-- [x] `profilefield_brcpf` 2.2.1: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página, link na tela de Campos de perfil, comando, simulação, volta para texto)
+- [x] `profilefield_brcpf` 2.2.2: correções (zeros, texto sem números, método morto, teclado numérico) e conversão de campo existente (página; ao criar um Campo de CPF, dois botões: converter um campo existente ou criar um novo; comando, simulação, volta para texto)
 - [x] Script do WhatsApp com +55, cursor, `/user/edit.php` e Cancelar (5 cenários testados no navegador)
-- [x] 76 testes no `local_cpf` e 27 no `profilefield_brcpf`, passando no **5.0.12, no 5.2.6+ (versão de produção) e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
-- [x] **23 cenários no navegador, no 5.0, no 5.2 e no 5.3**, partindo do campo de texto com maxlength 11: link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
+- [x] 76 testes no `local_cpf` e 26 no `profilefield_brcpf`, passando no **5.0.12, no 5.2.6+ (versão de produção) e no 5.3.2+**; a parte 1 do brcpf também testada sozinha no 5.0
+- [x] **23 cenários no navegador, no 5.0, no 5.2 e no 5.3**, partindo do campo de texto com maxlength 11 (no 5.2, com a versão 2.2.2, são 25: os dois botões ao criar um Campo de CPF, e o formulário só aparece depois de escolher "criar"): link na tela de Campos de perfil, simulação da conversão, conversão no lugar, simulação e execução do espelho (mesmo resultado), chave de ativação, usuário com CPF apagado forçado a corrigir, `191` e CPF de outra conta recusados, CPF válido espelhado, voltar para texto e converter de novo
 - [x] Padrão de código do Moodle (phpcs `moodle-extra`) sem pendências nos arquivos nossos
 - [x] Material para o autor do brcpf em duas partes, com os patches verificados sobre o código original
 
